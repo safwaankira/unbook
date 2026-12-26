@@ -1,3 +1,5 @@
+[![Unbook: Leave GitBook. Keep your docs. A sample docs site split by a slider: before, with a “Powered by GitBook” badge, and after, without it](docs/header.png)](https://safwaankira.github.io/unbook/)
+
 # Unbook
 
 **Leave GitBook. Keep your docs.** Unbook turns any public GitBook site into a self-hosted [Starlight](https://starlight.astro.build) (Astro) docs site in one command: static files you own, with search, dark mode, your own look, and every current page link redirected.
