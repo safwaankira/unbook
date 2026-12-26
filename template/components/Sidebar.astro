@@ -2,6 +2,7 @@
 // Sidebar laid out like GitBook's: section names as small headings, pages as quiet links,
 // and a parent page that both opens its children and links to itself.
 import MobileMenuFooter from 'virtual:starlight/components/MobileMenuFooter';
+import HeaderLinks from './HeaderLinks.astro';
 import List from './SidebarList.astro';
 const { sidebar, entry } = Astro.locals.starlightRoute;
 // GitBook opens on the first page. The home page is its copy, so mark that page as the current one.
@@ -11,6 +12,7 @@ const home = isHome && !flat(sidebar).some((e) => e.isCurrent) ? flat(sidebar)[0
 ---
 
 <List entries={sidebar} home={home} top />
+<div class="ub-side-links"><HeaderLinks /></div>
 <div class="md:sl-hidden"><MobileMenuFooter /></div>
 <script is:inline>
   { const pane = document.getElementById('starlight__sidebar'), here = pane && pane.querySelector('[aria-current="page"]');

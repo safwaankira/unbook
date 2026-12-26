@@ -1,0 +1,5 @@
+---
+const { title } = Astro.props;
+---
+
+<li>{title && <p class="ub-step">{title}</p>}<slot /></li>

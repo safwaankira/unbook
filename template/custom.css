@@ -10,8 +10,9 @@ header.header .site-title img { height: 2rem; border-radius: 0; }
 header.header :is(starlight-theme-select, starlight-theme-select :is(label, select, svg), .ub-links a) { color: var(--ub-head-ink, var(--sl-color-gray-2)); }
 header.header site-search button[data-open-modal] { border-radius: var(--ub-radius); border-color: color-mix(in srgb, var(--ub-head-ink, var(--sl-color-white)) 26%, transparent); background: color-mix(in srgb, var(--ub-head-ink, var(--sl-color-white)) 5%, transparent); color: var(--ub-head-ink, var(--sl-color-gray-2)); }
 header.header site-search kbd { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
-.ub-links { display: none; gap: 1.5rem; margin-inline-end: 0.75rem; } .ub-links a { text-decoration: none; font-size: 0.9rem; font-weight: 500; } .ub-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
-@media (min-width: 72rem) { .ub-links { display: flex; } header.header .social-icons::after { display: none; } }
+.header .ub-links, .mobile-preferences .ub-links { display: none; } .header .ub-links { gap: 1.5rem; margin-inline-end: 0.75rem; } .ub-links a { text-decoration: none; font-size: 0.9rem; font-weight: 500; } .ub-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ub-side-links .ub-links { margin-top: 1.6rem; padding-top: 1rem; border-top: 1px solid var(--ub-line); } .ub-side-links a { display: block; padding: 0.42rem 0.75rem; color: var(--sl-color-gray-2); }
+@media (min-width: 72rem) { .ub-side-links { display: none; } .header .ub-links { display: flex; } header.header .social-icons::after { display: none; } }
 
 /* sidebar */
 .sidebar-pane { border-inline-end: 0; }
@@ -38,8 +39,8 @@ header.header site-search kbd { background: color-mix(in srgb, currentColor 14%,
 .sl-markdown-content a:not(:where(.not-content *)) { color: var(--sl-color-accent); text-decoration-thickness: 1px; text-underline-offset: 3px; } .sl-markdown-content a:not(:where(.not-content *)):hover { text-decoration-thickness: 2px; }
 .sl-markdown-content :is(img, video) { border-radius: var(--ub-radius); }
 .sl-markdown-content code:not(:where(.not-content *)) { border-radius: 0.3rem; }
-.sl-markdown-content li img { display: inline-block; height: 1.3em; width: auto; vertical-align: -0.25em; margin: 0 0.35em 0 0; border-radius: 0; }
-.sl-markdown-content li p { display: inline; }
+.sl-markdown-content :is(ul, ol:not(.ub-steps)) > li img { display: inline-block; height: 1.3em; width: auto; vertical-align: -0.25em; margin: 0 0.35em 0 0; border-radius: 0; }
+.sl-markdown-content :is(ul, ol:not(.ub-steps)) > li p { display: inline; }
 .expressive-code .frame { --ec-brdRad: var(--ub-radius); }
 
 /* tables */
@@ -53,6 +54,14 @@ starlight-tabs { display: block; border: 1px solid var(--ub-line); border-radius
 starlight-tabs [role='tablist'] { overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--ub-line); background: color-mix(in srgb, var(--sl-color-white) 5%, transparent); }
 starlight-tabs .tab > [role='tab'] { border-bottom: 0; padding: 0.6rem 1.1rem; font-size: 0.92rem; font-weight: 500; color: var(--sl-color-gray-3); } starlight-tabs .tab { margin-bottom: 0; } starlight-tabs .tab [role='tab'][aria-selected='true'] { background: var(--sl-color-bg); color: var(--sl-color-accent); font-weight: 600; }
 starlight-tabs > [role='tabpanel'] { padding: 1rem; margin: 0; }
+
+/* steps */
+.sl-markdown-content .ub-steps { list-style: none; padding: 0; counter-reset: ub-step; }
+.sl-markdown-content .ub-steps > li { counter-increment: ub-step; position: relative; margin: 0; padding: 0 0 1.75rem 3rem; min-height: 2.5rem; }
+.ub-steps > li::before { content: counter(ub-step); position: absolute; inset: 0 auto auto 0; width: 1.9rem; height: 1.9rem; display: grid; place-items: center; border-radius: 50%; background: var(--ub-tint); color: var(--sl-color-accent); font-size: 0.88rem; font-weight: 700; }
+.ub-steps > li:not(:last-child)::after { content: ''; position: absolute; inset: 2.3rem auto 0.4rem 0.92rem; width: 1px; background: var(--ub-line); }
+.sl-markdown-content .ub-steps .ub-step { display: block; font-weight: 650; font-size: 1.08rem; line-height: 1.45; margin: 0 0 0.6rem; padding-top: 0.15rem; color: var(--sl-color-white); }
+.sl-markdown-content .ub-steps > li > ul { list-style: disc; }
 
 /* questions that open */
 .ub-expand { border: 1px solid var(--ub-line); border-radius: var(--ub-radius); }

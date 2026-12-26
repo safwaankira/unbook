@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unbook: leave GitBook, keep your docs</title>
+<meta property="og:title" content="Leave GitBook. Keep your docs.">
+<meta property="og:description" content="One command turns a public GitBook site into a docs site you own.">
+<meta name="description" content="One command turns a public GitBook site into a docs site you own, with your logo, your colours and every old link still working.">
+<style>
+@font-face{font-family:Archivo;src:url(data:font/woff2;base64,%ARCHIVO%) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+:root{--brand:#ffcf33;--on:#111;--ink:#17171a;--soft:#5c5c66;--line:#dcdce1;--gut:clamp(1.25rem,5vw,4.5rem)}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font:400 1.0625rem/1.6 Archivo,system-ui,sans-serif;color:var(--ink);background:#fff}
+a{color:inherit;text-underline-offset:.2em}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.wrap{max-width:79rem;margin:auto;padding-inline:var(--gut)}
+.top{background:var(--brand);color:var(--on);padding-bottom:clamp(9rem,20vw,19rem)}
+.bar{display:flex;justify-content:space-between;align-items:center;padding-block:1.35rem;font-weight:600}
+.bar b{font-size:1.35rem;font-weight:800;font-stretch:115%;letter-spacing:-.02em}
+h1{font-size:min(10.6vw,8.1rem);line-height:.94;font-weight:800;font-stretch:112%;letter-spacing:-.045em;margin-top:clamp(1.5rem,4vw,3.25rem);text-wrap:balance}
+.say{display:grid;gap:1.75rem 4rem;align-items:end;margin-top:clamp(1.5rem,3vw,2.5rem)}
+.say p{font-size:clamp(1.12rem,1.6vw,1.35rem);line-height:1.45;max-width:33rem}
+.cmd{display:flex;background:#111;color:#fff;border-radius:.6rem;overflow:hidden;min-width:0}
+.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;padding:1.05rem 1.2rem;font:500 .86rem/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;scrollbar-width:none}
+.cmd button{flex:none;border:0;border-left:1px solid #3a3a3f;background:none;color:inherit;font:600 .95rem Archivo,sans-serif;width:5.4rem;cursor:pointer}
+.cmd button:hover{background:#2a2a2e}
+.cmd :focus-visible{outline-offset:-5px}
+@media(min-width:60rem){.say{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}}
+
+.demo{margin-top:calc(-1*clamp(6.5rem,17vw,16.5rem))}
+.win{--x:52%;position:relative;border-radius:.8rem;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgb(0 0 0/.16),0 1.5rem 3.5rem -1rem rgb(0 0 0/.35);height:var(--h,42rem)}
+.side{position:absolute;inset:0;background:#fff}
+.side.old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.url{height:2.75rem;display:flex;align-items:center;gap:1rem;padding-inline:1rem;border-bottom:1px solid var(--line);font-size:.9rem;font-weight:500;background:#f4f4f6;white-space:nowrap}
+.new .url{justify-content:flex-end}
+.url b{font-weight:700}.url span{color:#55555e}
+iframe{border:0;display:block;width:1180px;height:1180px;transform-origin:0 0;transform:scale(var(--s,1));pointer-events:none}
+.url span{overflow:hidden;text-overflow:ellipsis}@media(max-width:44rem){.url span{display:none}}
+.cut{position:absolute;inset:0 auto 0 var(--x);width:3px;margin-left:-1.5px;background:#111;pointer-events:none}
+.cut i{position:absolute;top:50%;left:50%;width:3.1rem;height:3.1rem;margin:-1.55rem;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center}
+.win input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y}
+.win input:focus-visible+.cut i{outline:3px solid #111;outline-offset:3px}
+.under{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2.5rem;padding-top:1.4rem;align-items:center}
+.under p{color:var(--soft);font-size:.95rem;max-width:36rem}
+fieldset{border:0;padding:0;display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+legend{float:left;font-weight:700;margin-right:.4rem}
+.sw{width:2.5rem;height:2.5rem;border-radius:50%;border:0;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.18);cursor:pointer}
+.sw[aria-pressed=true]{outline:3px solid #111;outline-offset:3px}
+.own{position:relative;font-weight:600;border:1.5px solid #8b8b95;border-radius:2rem;height:2.5rem;padding:0 1.1rem;display:flex;align-items:center;cursor:pointer}
+.own:hover{border-color:#111}.own:focus-within{outline:3px solid #111;outline-offset:3px}
+.own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+.keep{padding-block:clamp(4.5rem,9vw,8rem) clamp(3.5rem,7vw,6rem);display:grid;gap:2.5rem 5rem}
+h2{font-size:clamp(1.9rem,3.6vw,3rem);line-height:1.04;font-weight:800;font-stretch:108%;letter-spacing:-.03em;text-wrap:balance}
+dl{border-top:2px solid var(--ink)}
+dl div{display:grid;gap:.15rem 2rem;padding:1.05rem 0;border-bottom:1px solid var(--line)}
+dt{font-weight:700}dd{color:#3f3f47}
+.proof{font-weight:700;font-size:1.2rem;line-height:1.4;margin-top:1.6rem}
+.no{color:var(--soft);margin-top:1.4rem;max-width:44rem}
+@media(min-width:60rem){.keep{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}dl div{grid-template-columns:12.5rem 1fr}}
+.steps{background:var(--ink);color:#fff;padding-block:clamp(3.5rem,7vw,6rem)}
+.steps ol{list-style:none;padding:0;display:grid;gap:2.25rem 3rem;margin-top:2.5rem;counter-reset:s}
+.steps li{counter-increment:s;border-top:1px solid #56565e;padding-top:1.1rem}
+.steps h3{font-size:1.3rem;font-weight:700;letter-spacing:-.01em}.steps h3:before{content:counter(s) ". "}
+.steps p{color:#cfcfd6;margin-top:.4rem}
+@media(min-width:48rem){.steps ol{grid-template-columns:repeat(3,1fr)}}
+footer{padding-block:2rem;color:var(--soft);font-size:.95rem;display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between}
+footer a,.bar a{display:inline-block;padding-block:.35rem}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar"><b>Unbook</b><a href="https://github.com/safwaankira/unbook">GitHub</a></div>
+  <h1>Leave GitBook.<br>Keep your docs.</h1>
+  <div class="say">
+    <p>One command copies your public GitBook site into a docs site you own: same pages, same look, and every current page link redirects to its new address.</p>
+    <div class="cmd"><code tabindex="0" aria-label="Command">npx github:safwaankira/unbook https://docs.yours.xyz --build</code><button type="button" id="copy">Copy</button></div>
+  </div>
+</div></header>
+<main>
+<section class="wrap demo" aria-label="Before and after">
+  <div class="win" id="win">
+    <div class="side new"><div class="url"><span>docs.harbor.example</span><b>After Unbook</b></div><iframe id="new" title="Sample docs after Unbook" tabindex="-1" inert></iframe></div>
+    <div class="side old"><div class="url"><b>Before</b><span>harbor.gitbook.io</span></div><iframe id="old" title="Sketch of the same docs on GitBook" tabindex="-1" inert></iframe></div>
+    <input type="range" min="0" max="100" value="52" step="any" id="cut" aria-label="Drag to compare before and after">
+    <div class="cut"><i><svg width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1 1 7l6 6M15 1l6 6-6 6"/></svg></i></div>
+  </div>
+  <div class="under">
+    <fieldset id="sws"><legend>Try your colour</legend></fieldset>
+    <p>Harbor is a made-up project. The right side is real Unbook output; the left is our sketch of a free GitBook site.</p>
+  </div>
+</section>
+<section class="wrap keep">
+  <h2>What comes with you</h2>
+  <div><dl>
+    <div><dt>Your look</dt><dd>Logo, favicon, colours, header, cover image and header links, in light and dark.</dd></div>
+    <div><dt>Your pages</dt><dd>Sidebar sections, tabs, tables, FAQs, code and cards. Images and files move onto your own site.</dd></div>
+    <div><dt>Your page links</dt><dd>Each current GitBook page address redirects to its new page on Vercel, Netlify or Cloudflare.</dd></div>
+    <div><dt>Search</dt><dd>Built in, with nothing to sign up for. GitBook’s AI assistant does not come over.</dd></div>
+    <div><dt>Files for AI agents</dt><dd>llms.txt and a plain Markdown copy of every page, remade on each build.</dd></div>
+    <div><dt>What stays behind</dt><dd>The GitBook badge, the sponsor box and the hosting.</dd></div>
+  </dl>
+  <p class="proof">Latest test: four live project docs, 296 pages, all converted, no broken links.</p>
+  <p class="no">Not yet: API reference blocks (you get a link instead), page variants, several languages, and private spaces unless you export them. Whatever can’t be converted cleanly is listed in a report.</p></div>
+</section>
+<section class="steps"><div class="wrap">
+  <h2>Three steps to switch</h2>
+  <ol>
+    <li><h3>Run the command</h3><p>You get a folder with the finished site and a check of every link.</p></li>
+    <li><h3>Put it online</h3><p>It’s plain files, so any static host works, free ones included.</p></li>
+    <li><h3>Point your domain</h3><p>Move your docs domain over, then close GitBook.</p></li>
+  </ol>
+</div></section>
+</main>
+<footer class="wrap"><span>Free and open source, MIT licence. Not affiliated with GitBook.</span><a href="https://github.com/safwaankira/unbook">Read the guide on GitHub</a></footer>
+<script id="sample" type="text/plain">%SAMPLE%</script>
+<script>
+const $=(i)=>document.getElementById(i),win=$('win'),cut=$('cut'),frames=[$('new'),$('old')];
+const html=new TextDecoder().decode(Uint8Array.from(atob($('sample').textContent),(c)=>c.charCodeAt(0)));
+const badge=`<style>.badge,.ad{z-index:99}.badge{position:fixed;left:14px;bottom:var(--b,14px);width:270px;padding:14px 16px;border:1px solid #d9d9de;border-radius:10px;background:#fff;font-weight:600;font-size:14px;color:#55555e}.ad{position:fixed;right:20px;bottom:var(--b,14px);width:210px;padding:12px;border-radius:10px;background:#f1f1f4;font-size:12px;line-height:1.4;color:#55555e}.ad i{display:grid;place-items:center;height:96px;border-radius:6px;background:#dcdce3;margin-bottom:10px;font-style:normal;font-weight:600;font-size:14px}</style><div class="badge">Powered by GitBook</div><div class="ad"><i>Sponsor box</i>Sponsored via GitBook</div>`;
+frames[0].srcdoc=html;frames[1].srcdoc=html+badge;
+const set=()=>win.style.setProperty('--x',cut.value+'%');let raf;cut.oninput=()=>{cancelAnimationFrame(raf);set()};
+// One sweep when the window comes into view, so the badge and sponsor box are seen leaving.
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver'in window){cut.value=100;const io=new IntersectionObserver(([e])=>{if(!e.isIntersecting)return;io.disconnect();let t0;const go=(t)=>{t0??=t+1100;const k=Math.min(1,Math.max(0,(t-t0)/1700)),z=k<.5?2*k*k:1-(2-2*k)**2/2;cut.value=100-48*z;set();if(k<1)raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)},{threshold:.45});io.observe(win)}
+// Same contrast rule Unbook uses on your real site: text always reads at 4.5:1 or better.
+const rgb=(h)=>[1,3,5].map((i)=>parseInt(h.slice(i,i+2),16)),lum=(c)=>c.map((v)=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),con=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)},css=(c)=>`rgb(${c.map(Math.round).join(' ')})`;
+const mix=(a,b,k)=>a.map((v,i)=>v*(1-k)+b[i]*k),read=(c)=>{for(let k=0;k<=1;k+=.02){const m=mix(c,[28,28,32],k);if(con(m,[255,255,255])>=4.6)return m}return[28,28,32]};
+let col='#ffcf33';
+function paint(h){col=h;const c=rgb(h),on=con(c,[255,255,255])>=4.5?[255,255,255]:[17,17,17],a=read(c),r=document.documentElement.style;r.setProperty('--brand',h);r.setProperty('--on',css(on));
+  for(const f of frames){const s=f.contentDocument?.documentElement?.style;if(!s)continue;for(const[k,v]of Object.entries({'--ub-brand':h,'--ub-head':h,'--ub-head-ink':css(on),'--sl-color-accent':css(a),'--sl-color-accent-high':css(a),'--sl-color-accent-low':css(mix(c,[255,255,255],.88))}))s.setProperty(k,v)}
+  document.querySelectorAll('.sw').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.c===h))}
+for(const[c,n]of[['#ffcf33','Yellow'],['#0b7a75','Teal'],['#6d3bea','Violet'],['#ff5a5f','Coral'],['#14213d','Navy']]){const b=document.createElement('button');b.className='sw';b.type='button';b.dataset.c=c;b.style.setProperty('--c',c);b.setAttribute('aria-label',n);b.onclick=()=>paint(c);$('sws').append(b)}
+const own=document.createElement('label');own.className='own';own.innerHTML='Pick your own<input type="color" value="#2fbf71">';own.firstElementChild.oninput=(e)=>paint(e.target.value);$('sws').append(own);
+const fit=()=>{const w=win.clientWidth,s=w<700?.62:w/1180,h=w<700?520:Math.round(740*s)+44;win.style.setProperty('--s',s);win.style.setProperty('--h',h+'px');const d=frames[1].contentDocument;d?.documentElement?.style.setProperty('--b',Math.max(14,1180-(h-44)/s+14)+'px')};
+frames.forEach((f)=>f.onload=()=>{paint(col);fit()});addEventListener('resize',fit);set();fit();paint(col);
+$('copy').onclick=async(e)=>{const c=document.querySelector('.cmd code');try{await navigator.clipboard.writeText(c.textContent);e.target.textContent='Copied'}catch{getSelection().selectAllChildren(c);e.target.textContent='Selected'}setTimeout(()=>e.target.textContent='Copy',1800)};
+</script>
+</body>
+</html>

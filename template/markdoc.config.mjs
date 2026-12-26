@@ -9,6 +9,8 @@ export default defineMarkdocConfig({
       render: component('./src/components/Expandable.astro'),
       attributes: { title: { type: String, required: true } },
     },
+    steplist: { render: component('./src/components/StepList.astro') },
+    step: { render: component('./src/components/Step.astro'), attributes: { title: { type: String } } },
     video: {
       render: component('./src/components/Video.astro'),
       selfClosing: true,

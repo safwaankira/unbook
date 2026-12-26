@@ -43,6 +43,8 @@ export function toMarkdown(body, abs) {
       const kind = { caution: 'Warning', danger: 'Danger', tip: 'Tip' }[attr(a, 'type')] || 'Note';
       return `**${attr(a, 'title') || kind}**\n`;
     })
+    .replace(/\{%\s*step\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => (attr(a, 'title') ? `**Step: ${attr(a, 'title')}**\n` : ''))
+    .replace(/\{%\s*expandable\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => `**${attr(a, 'title')}**\n`)
     .replace(/\{%\s*tabitem\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => `**${attr(a, 'label')}**\n`)
     .replace(/^[ \t]*\{%(?:"(?:\\.|[^"\\])*"|[^"%])*%\}[ \t]*$/gm, '') // closing tags and wrappers
     .replace(/\]\((\/(?!\/)[^)\s]*)/g, (_, u) => `](${abs(u)}`);
@@ -62,7 +64,7 @@ function readPages(dir, root = dir) {
     if (/^draft:\s*true/m.test(front)) return [];
     const field = (k) => { const v = (front.match(new RegExp(`^${k}:[ \\t]*(.+)$`, 'm')) || [])[1]?.trim() ?? ''; return /^".*"$/.test(v) ? v.slice(1, -1).replace(/\\(.)/g, '$1') : v.replace(/^'(.*)'$/, '$1'); };
     const slug = path.relative(root, f).split(path.sep).join('/').replace(/\.\w+$/, '').replace(/(^|\/)index$/, '');
-    return [{ slug, title: field('title') || slug, description: field('description'), body }];
+    return [{ slug, title: field('title') || slug, description: field('description'), hidden: /^pagefind:\s*false/m.test(front), body }];
   });
 }
 
@@ -86,19 +88,20 @@ export function writeLlms({ docs, dist, site, title, sidebar }) {
     const found = collect([item]);
     if (item.items && found.length) groups.push([item.label, found]); else top.push(...found);
   }
-  const rest = pages.filter((p) => !seen.has(p)).sort((a, b) => a.slug.localeCompare(b.slug));
+  const rest = pages.filter((p) => !seen.has(p) && !p.hidden).sort((a, b) => a.slug.localeCompare(b.slug));
   if (rest.length) groups.push(['Other pages', rest]);
   const ordered = [...top, ...groups.flatMap(([, g]) => g)];
   const out = [`# ${title}`, '', `> Documentation for ${title}. Every page below is plain Markdown. All pages in one file: ${abs('/llms-full.txt')}`, ''];
   if (top.length) out.push('## Start here', '', ...top.map(line), '');
   for (const [label, g] of groups) out.push(`## ${label}`, '', ...g.map(line), '');
   const full = [];
-  for (const p of ordered) {
+  // A page kept out of search (pagefind: false) still gets its .md copy, but isn't listed.
+  for (const p of [...ordered, ...pages.filter((p) => p.hidden && !seen.has(p))]) {
     const text = `# ${p.title}\n\n${toMarkdown(p.body, abs)}`;
     const f = path.join(dist, md(p));
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, text);
-    full.push(`${text}\nSource: ${abs(encodeURI(`/${p.slug ? p.slug + '/' : ''}`))}\n`);
+    if (ordered.includes(p)) full.push(`${text}\nSource: ${abs(encodeURI(`/${p.slug ? p.slug + '/' : ''}`))}\n`);
   }
   fs.writeFileSync(path.join(dist, 'llms.txt'), out.join('\n').trim() + '\n');
   fs.writeFileSync(path.join(dist, 'llms-full.txt'), full.join('\n---\n\n'));

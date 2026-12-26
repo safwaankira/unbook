@@ -3,7 +3,7 @@
 // Usage:
 //   node unbook.mjs --url https://docs.example.xyz --out ./example-docs [--name "Example Docs"]
 //   node unbook.mjs --from ./gitbook-export --out ./example-docs   (Git Sync repo / folder of .md + SUMMARY.md)
-// No dependencies beyond Node 18+. The output is a ready-to-build Astro + Starlight project.
+// No dependencies. Converting runs on Node 18+; building the site needs Node 22.23.4+ (Astro's own minimum). The output is a ready-to-build Astro + Starlight project.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,6 +48,12 @@ if (args.help || (!args.url && !args.from)) { console.log(HELP); process.exit(ar
 if (!args.out) args.out = args.url ? new URL(args.url).hostname.replace(/^docs\./, '').split('.')[0] + '-docs' : path.basename(path.resolve(args.from)) + '-docs';
 const c = process.stdout.isTTY ? { b: (s) => `\x1b[1m${s}\x1b[0m`, g: (s) => `\x1b[32m${s}\x1b[0m`, y: (s) => `\x1b[33m${s}\x1b[0m`, d: (s) => `\x1b[2m${s}\x1b[0m` } : { b: (s) => s, g: (s) => s, y: (s) => s, d: (s) => s };
 const step = (msg) => console.log(`${c.g('✓')} ${msg}`);
+const hex = (v, name) => { const m = String(v).match(/^#?([0-9a-f]{6})$/i); if (!m) { console.error(`--${name} needs a six-digit colour, e.g. "#0f766e"`); process.exit(1); } return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); };
+const brandArg = args.brand && hex(args.brand, 'brand'), headerArg = args.header && hex(args.header, 'header');
+// Building needs the Node version Astro asks for. Say so before any work, not after a long download.
+const NEEDS = [22, 23, 4];
+const nodeOk = (v) => { const n = v.split('.').map(Number); for (let i = 0; i < 3; i++) if (n[i] !== NEEDS[i]) return n[i] > NEEDS[i]; return true; };
+if (args.build && !nodeOk(process.versions.node)) { console.error(`Building the site needs Node ${NEEDS.join('.')} or newer, and this is ${process.versions.node}. Update Node from https://nodejs.org, then run the same command again.`); process.exit(1); }
 const OUT = path.resolve(args.out);
 const DOCS = path.join(OUT, 'src/content/docs');
 const ASSETS = path.join(OUT, 'public/assets');
@@ -56,7 +62,7 @@ const MAX_IMG = (Number(args['max-image-mb']) || 8) * 1048576;
 const warn = (page, msg) => report.warnings.push(`${page}: ${msg}`);
 
 // ---------- helpers ----------
-const UA = { 'user-agent': 'unbook/0.2', accept: 'text/markdown, text/plain, */*' };
+const UA = { 'user-agent': 'unbook/0.3', accept: 'text/markdown, text/plain, */*' };
 async function get(url, { binary = false, tries = 3 } = {}) {
   for (let i = 0; i < tries; i++) {
     try {
@@ -332,15 +338,13 @@ function convertBlocks(md, ctx) {
   // files
   md = md.replace(/\{%\s*file\s+src="([^"]*)"\s*%\}(?:([\s\S]*?)\{%\s*endfile\s*%\})?/g,
     (_, src, cap) => `📎 [${(cap && cap.trim()) || path.basename(src.split('?')[0])}](${src})`);
-  // stepper → Steps ordered list
+  // stepper → numbered steps that can hold anything (notes, tabs, code)
   md = md.replace(/\{%\s*stepper\s*%\}([\s\S]*?)\{%\s*endstepper\s*%\}/g, (_, inner) => {
     const steps = [...inner.matchAll(/\{%\s*step\s*%\}([\s\S]*?)\{%\s*endstep\s*%\}/g)].map((m) => m[1].trim());
-    const items = steps.map((s) => {
-      const lines = s.split('\n');
-      const first = lines.shift().replace(/^#{1,6}\s+/, '');
-      return `1. ${first}\n${lines.map((l) => (l.trim() ? '   ' + l : '')).join('\n')}`;
-    });
-    return `{% steps %}\n${items.join('\n\n')}\n{% /steps %}`;
+    return `{% steplist %}\n${steps.map((s) => {
+      const [, title, body] = s.match(/^#{1,6}[ \t]+(.+)\n?([\s\S]*)$/) || [null, null, s];
+      return `\n{% step${title ? ` title="${q(stripTags(title).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').trim())}"` : ''} %}\n\n${body.trim()}\n\n{% /step %}\n`;
+    }).join('')}\n{% /steplist %}`;
   });
   // changelog updates
   md = md.replace(/\{%\s*updates[^%]*%\}|\{%\s*endupdates\s*%\}|\{%\s*endupdate\s*%\}/g, '')
@@ -355,7 +359,7 @@ function convertBlocks(md, ctx) {
   // reusable content we can't resolve
   md = md.replace(/\{%\s*include\s+"([^"]*)"\s*%\}/g, (_, p) => { warn(ctx.slug, `reusable block ${p} not resolved`); return ''; });
   // anything else GitBook-ish: strip opening/closing, keep content
-  const known = /^(\/?(aside|expandable|tabs|tabitem|linkcard|card|cardgrid|steps|badge|linkbutton|icon|filetree)\b|title=)/;
+  const known = /^(\/?(aside|expandable|tabs|tabitem|linkcard|card|cardgrid|steps|steplist|step|badge|linkbutton|icon|filetree)\b|title=)/;
   md = md.replace(/\{%\s*([^%]*?)\s*\/?%\}/g, (m, inner) => {
     if (known.test(inner.trim())) return m;
     warn(ctx.slug, `unknown GitBook block "{% ${inner.split(/\s/)[0]} %}" stripped`);
@@ -535,6 +539,7 @@ async function convertPage(page, ctx0) {
   md = restore(md);
   md = await localizeImages(md, ctx);
   md = frontmatter(md, page.title || page.slug, ctx.abouts);
+  if (page.hidden) md = md.replace(/^---\n/, '---\npagefind: false\n'); // reachable by link, like on GitBook, but not in search
   md = md.replace(/^#{1,6}[ \t]*(\*\*)?[ \t]*(\*\*)?[ \t]*$/gm, '').replace(/\n{3,}/g, '\n\n');
   const out = path.join(DOCS, (page.slug || 'index') + (page.slug ? '' : '') + '.mdoc');
   const target = page.slug ? path.join(DOCS, page.slug + '.mdoc') : path.join(DOCS, 'index.mdoc');
@@ -588,7 +593,7 @@ function writeProject(title, sidebar, sourceUrl) {
     if (h) { v['--ub-head'] = h.bg; v['--ub-head-ink'] = readable(h.ink, h.bg, contrast([255, 255, 255], h.bg) > contrast([0, 0, 0], h.bg) ? [255, 255, 255] : [0, 0, 0]); }
     return Object.entries(v).map(([k, c]) => `  ${k}: ${rgb(c)};`).join('\n');
   };
-  css += `\n/* ${brand.colors ? 'Your brand, copied from the GitBook site' : 'Brand it: change --ub-brand and --sl-color-accent'}. Dark, then light. */\n:root {\n${vars(C.dark, brand.header && brand.header.dark)}\n}\n:root[data-theme='light'] {\n${vars(C.light, brand.header && brand.header.light)}\n}\n`;
+  css += `\n/* ${brand.colors ? 'Your brand' : 'Brand it: change --ub-brand and --sl-color-accent'}. Dark, then light. */\n:root {\n${vars(C.dark, brand.header && brand.header.dark)}\n}\n:root[data-theme='light'] {\n${vars(C.light, brand.header && brand.header.light)}\n}\n`;
   fs.writeFileSync(path.join(OUT, 'src/styles/custom.css'), css);
 }
 
@@ -730,9 +735,8 @@ if (args.url) {
   dir = path.resolve(args.from);
   disc = discoverLocal(dir);
 }
-const hex = (v, name) => { const m = String(v).match(/^#?([0-9a-f]{6})$/i); if (!m) { console.error(`--${name} needs a six-digit colour, e.g. "#0f766e"`); process.exit(1); } return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); };
-if (args.brand) { const b = hex(args.brand, 'brand'), n = brand.colors || { light: { bg: [255, 255, 255], ink: [28, 28, 32] }, dark: { bg: [27, 27, 31], ink: [252, 252, 253] } }; brand.colors = { light: { ...n.light, brand: b }, dark: { ...n.dark, brand: b } }; }
-if (args.header) { const h = hex(args.header, 'header'), ink = contrast([255, 255, 255], h) >= 4.5 ? [255, 255, 255] : [20, 20, 24]; brand.header = { light: { bg: h, ink }, dark: { bg: h, ink } }; }
+if (brandArg) { const b = brandArg, n = brand.colors || { light: { bg: [255, 255, 255], ink: [28, 28, 32] }, dark: { bg: [27, 27, 31], ink: [252, 252, 253] } }; brand.colors = { light: { ...n.light, brand: b }, dark: { ...n.dark, brand: b } }; }
+if (headerArg) { const h = headerArg, ink = contrast([255, 255, 255], h) >= 4.5 ? [255, 255, 255] : [20, 20, 24]; brand.header = { light: { bg: h, ink }, dark: { bg: h, ink } }; }
 step(`Found ${c.b(disc.pages.length)} pages on ${base || dir} ${c.d(`(via ${disc.src})`)}`);
 let siteTitle = args.name;
 const gbIds = new Set();
@@ -741,12 +745,31 @@ const written = (await pool(disc.pages, 6, async (p) => {
   try { return await convertPage(p, { base, dir, gbIds, abouts }); }
   catch (e) { warn(p.slug, e.message); return null; }
 })).filter(Boolean);
-step(`Converted ${c.b(report.pages)} pages, self-hosted ${c.b(report.images)} images${report.videos.length ? `, turned ${c.b(report.videos.length)} GIFs into MP4` : ''}`);
-if (!siteTitle) siteTitle = siteH1 || (written.find((w) => w.slug === '') || {}).title || (base ? new URL(base).host : 'Docs');
-// post-pass: resolve GitBook object IDs (/pages/<id>, /files/<id>) left by the .md export
-const gbMap = {};
-const titleIndex = Object.fromEntries(written.map((w) => [w.title.replace(/[`*_]/g, '').toLowerCase().trim(), w.slug]));
-if (base) await pool([...gbIds], 4, async (key) => {
+// GitBook keeps pages out of its menu and llms.txt that other pages still link to, and it forwards old
+// addresses. Follow every link we have no page for: convert the hidden page, or point at where GitBook forwards.
+const forwards = []; // { from, slug, to }: addresses GitBook forwards → our page
+const hiddenPages = [];
+const known = new Map(written.map((w) => [w.slug, w]));
+const adding = new Map();
+const homeRel = base ? await fetch(base, { headers: { 'user-agent': UA['user-agent'], accept: 'text/html' }, redirect: 'follow' }).then((r) => urlToRel(r.url, base), () => null) : null;
+async function addHidden(rel) {
+  const slug = toSlug(rel);
+  if (known.has(slug)) return slug;
+  if (homeRel !== null && slug === toSlug(homeRel)) return ''; // the docs root forwards here, so it is our home page
+  if (!adding.has(slug)) adding.set(slug, (async () => {
+    const page = { slug, url: `${base}/${encodeURI(rel)}`, title: null, hidden: true };
+    const w = await convertPage(page, { base, dir, gbIds, abouts }).catch(() => null);
+    if (!w) return null;
+    disc.pages.push(page); written.push(w); known.set(slug, w); hiddenPages.push(slug);
+    return slug;
+  })());
+  return adding.get(slug);
+}
+const docFiles = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? docFiles(path.join(d, e.name)) : [path.join(d, e.name)]));
+const LINK = /\]\((\/(?!\/)[^)#\s]*)(?:#[^)\s]*)?\)|href="(\/(?!\/)[^"#]*)/g;
+const linkSlug = (u) => { try { u = decodeURIComponent(u); } catch {} return u.replace(/^\/|\/$/g, ''); };
+const gbMap = {}, asked = new Set();
+async function resolveId(key) {
   const [kind, id] = key.split('/');
   const b = new URL(base);
   for (const u of [`${b.origin}${b.pathname.replace(/\/$/, '')}/${kind}/${id}`, `${b.origin}/${kind}/${id}`]) {
@@ -754,7 +777,7 @@ if (base) await pool([...gbIds], 4, async (key) => {
       const r = await fetch(u, { headers: UA, redirect: 'follow' });
       const type = r.headers.get('content-type') || '';
       if (!r.ok) continue;
-      if (kind === 'pages' && r.url !== u) { const rel = urlToRel(r.url, base); const sl = rel === null ? null : toSlug(rel); if (sl !== null && written.some((w) => w.slug === sl)) { gbMap[key] = '/' + (sl ? sl + '/' : ''); return; } }
+      if (kind === 'pages' && r.url !== u) { const rel = urlToRel(r.url, base), sl = rel === null ? null : await addHidden(rel); if (sl !== null) { gbMap[key] = '/' + (sl ? sl + '/' : ''); return; } }
       if (kind === 'files' && !/text\/html/.test(type)) {
         const cd = r.headers.get('content-disposition') || '';
         const fname = (cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i) || [])[1] || path.basename(new URL(r.url).pathname) || id;
@@ -764,7 +787,31 @@ if (base) await pool([...gbIds], 4, async (key) => {
       }
     } catch {}
   }
-});
+}
+for (let round = 0; base && round < 6; round++) {
+  const ids = [...gbIds].filter((k) => !asked.has(k)), dead = new Set();
+  for (const f of docFiles(DOCS)) for (const m of fs.readFileSync(f, 'utf8').matchAll(LINK)) { const t = linkSlug(m[1] || m[2]); if (t && !t.startsWith('assets/') && !known.has(t) && !asked.has(t)) dead.add(t); }
+  if (!ids.length && !dead.size) break;
+  [...ids, ...dead].forEach((x) => asked.add(x));
+  await pool(ids, 4, resolveId);
+  await pool([...dead], 4, async (t) => {
+    try {
+      const r = await fetch(`${base}/${encodeURI(t)}`, { headers: { 'user-agent': UA['user-agent'], accept: 'text/html' }, redirect: 'follow' });
+      const rel = r.ok ? urlToRel(r.url, base) : null;
+      if (rel === null) return;
+      const slug = await addHidden(rel);
+      if (slug !== null && slug !== t) forwards.push({ from: t, slug, to: '/' + (slug ? slug + '/' : '') });
+    } catch {}
+  });
+}
+if (forwards.length) {
+  const to = new Map(forwards.map((x) => [x.from, x.to]));
+  for (const f of docFiles(DOCS)) { const src = fs.readFileSync(f, 'utf8'); const out = src.replace(LINK, (m, a, b) => { const t = to.get(linkSlug(a || b)); return t ? m.replace(a || b, () => t) : m; }); if (out !== src) fs.writeFileSync(f, out); }
+}
+step(`Converted ${c.b(report.pages)} pages${hiddenPages.length ? ` (${hiddenPages.length} hidden from the menu but linked)` : ''}, self-hosted ${c.b(report.images)} images${report.videos.length ? `, turned ${c.b(report.videos.length)} GIFs into MP4` : ''}`);
+if (!siteTitle) siteTitle = siteH1 || (written.find((w) => w.slug === '') || {}).title || (base ? new URL(base).host : 'Docs');
+// post-pass: resolve GitBook object IDs (/pages/<id>, /files/<id>) left by the .md export
+const titleIndex = Object.fromEntries(written.map((w) => [w.title.replace(/[`*_]/g, '').toLowerCase().trim(), w.slug]));
 const slugSet = new Set(written.map((w) => w.slug));
 const walkDocs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walkDocs(path.join(d, e.name)) : [path.join(d, e.name)]);
 for (const f of walkDocs(DOCS)) {
@@ -796,7 +843,7 @@ for (const f of walkDocs(DOCS)) {
   for (const m of src.matchAll(/\]\((\/[^)#\s]*)(#[^)\s]*)?\)|href="(\/[^"#]*)/g)) {
     const t = (m[1] || m[3]).replace(/^\/|\/$/g, '');
     if (t === '' || t.startsWith('assets/') || slugSet.has(t)) continue;
-    warn(pageSlug || 'index', `link to /${t}/ — no such page (also dead on the original site?)`);
+    warn(pageSlug || 'index', `link to /${t}/ — no such page${base ? ' (dead on the GitBook site too)' : ''}`);
   }
   fs.writeFileSync(f, src);
 }
@@ -849,6 +896,7 @@ if (base) {
     const oldPath = pg && pg.url ? new URL(pg.url).pathname.replace(/\/+$/, '') || '/' : (bp + (w.slug ? '/' + w.slug : '')) || '/';
     redirects.pairs.push({ from: oldPath, to: '/' + (w.slug ? w.slug + '/' : '') });
   }
+  for (const x of forwards) redirects.pairs.push({ from: `${bp}/${x.from}`, to: x.to }); // addresses GitBook itself forwarded
   // pages whose path changed beyond the base-path move (slug cleanup, e.g. dots) need their own rule
   const strip = (p) => (bp && (p === bp || p.startsWith(bp + '/')) ? p.slice(bp.length) || '/' : p);
   const exact = redirects.pairs.filter((x) => strip(x.from).replace(/\/?$/, '/') !== x.to);
@@ -875,6 +923,7 @@ const rep = [
   ...(report.videos.length ? [`GIFs re-encoded to MP4: ${report.videos.length} (${(report.videos.reduce((a, v) => a + v.from, 0) / 1048576).toFixed(0)} MB → ${(report.videos.reduce((a, v) => a + v.to, 0) / 1048576).toFixed(1)} MB)`] : []),
   ...(smallGifs ? [`Small GIFs kept as GIFs (under ${GIF_MIN / 1048576} MB, --gif-mb to change): ${smallGifs}`] : []),
   ...(brand.hiddenGroups && brand.hiddenGroups.length ? [`Sections hidden from the sidebar (GitBook hides them too; pages still built): ${brand.hiddenGroups.join(', ')}`] : []),
+  ...(hiddenPages.length ? [`Pages hidden from GitBook's menu that other pages link to (converted, kept out of the menu, search and llms.txt): ${hiddenPages.map((h) => '/' + h).join(', ')}`] : []),
   ...(brand.applied.length ? [`Branding copied from GitBook: ${brand.applied.join(', ')}`] : []),
   `Time: ${((Date.now() - t0) / 1000).toFixed(1)}s`, '',
   '## Needs a human look', '',
@@ -917,5 +966,5 @@ if (args.build) {
   step(`Link check: ${ck.out.split('\n')[0]}`);
   console.log(`\n${c.b('Next')}: preview with ${c.b(`cd ${path.relative(process.cwd(), OUT)} && npx astro preview`)}, then deploy dist/ to Vercel, Netlify or Cloudflare Pages.`);
 } else {
-  console.log(`\n${c.b('Next')}: ${c.b(`cd ${path.relative(process.cwd(), OUT)} && npm install && npm run build`)} — or rerun with --build.`);
+  console.log(`\n${c.b('Next')}: ${c.b(`cd ${path.relative(process.cwd(), OUT)} && npm install && npm run build`)}, or rerun with --build.${nodeOk(process.versions.node) ? '' : ` Building needs Node ${NEEDS.join('.')} or newer (this is ${process.versions.node}).`}`);
 }
