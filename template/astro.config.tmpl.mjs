@@ -2,13 +2,17 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import markdoc from '@astrojs/markdoc';
+import llms from './llms.mjs';
+
+const title = __TITLE__;
+const sidebar = __SIDEBAR__;
 
 export default defineConfig({
   site: __SITE__, // set to your new docs domain
   integrations: [
     markdoc(),
     starlight({
-      title: __TITLE__,
+      title,
       logo: __LOGO__,
       favicon: __FAVICON__,
       customCss: ['./src/styles/custom.css'],
@@ -16,7 +20,8 @@ export default defineConfig({
       head: __HEAD__,
       lastUpdated: false,
       pagination: true,
-      sidebar: __SIDEBAR__,
+      sidebar,
     }),
+    llms({ title, sidebar }), // llms.txt, llms-full.txt and a .md copy of each page, for AI agents
   ],
 });

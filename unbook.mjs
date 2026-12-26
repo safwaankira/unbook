@@ -54,7 +54,7 @@ const MAX_IMG = (Number(args['max-image-mb']) || 8) * 1048576;
 const warn = (page, msg) => report.warnings.push(`${page}: ${msg}`);
 
 // ---------- helpers ----------
-const UA = { 'user-agent': 'unbook/1.0', accept: 'text/markdown, text/plain, */*' };
+const UA = { 'user-agent': 'unbook/0.2', accept: 'text/markdown, text/plain, */*' };
 async function get(url, { binary = false, tries = 3 } = {}) {
   for (let i = 0; i < tries; i++) {
     try {
@@ -547,12 +547,12 @@ function buildSidebar(nav, written) {
 // ---------- project scaffold ----------
 function writeProject(title, sidebar, sourceUrl) {
   const t = fs.readFileSync(path.join(HERE, 'template/astro.config.tmpl.mjs'), 'utf8')
-    .replace('__TITLE__', JSON.stringify(title)).replace('__SITE__', JSON.stringify(args.site || (sourceUrl ? new URL(sourceUrl).origin : 'https://example.com'))).replace('__SIDEBAR__', JSON.stringify(sidebar, null, 2))
+    .replace('__TITLE__', () => JSON.stringify(title)).replace('__SITE__', JSON.stringify(args.site || (sourceUrl ? new URL(sourceUrl).origin : 'https://example.com'))).replace('__SIDEBAR__', () => JSON.stringify(sidebar, null, 2))
     .replace('__LOGO__', brand.logo ? JSON.stringify(brand.logo) : 'undefined').replace('__FAVICON__', JSON.stringify(brand.favicon || '/favicon.svg'))
     .replace('__HEAD__', args.demo ? JSON.stringify([{ tag: 'meta', attrs: { name: 'robots', content: 'noindex,nofollow' } }]) : '[]')
     .replace('__SOCIAL__', sourceUrl ? `[{ icon: 'external', label: 'Original docs', href: ${JSON.stringify(sourceUrl)} }]` : '[]');
   fs.writeFileSync(path.join(OUT, 'astro.config.mjs'), t);
-  for (const [f, to] of [['markdoc.config.mjs'], ['package.tmpl.json', 'package.json'], ['tsconfig.json'], ['README.md']]) {
+  for (const [f, to] of [['markdoc.config.mjs'], ['llms.mjs'], ['package.tmpl.json', 'package.json'], ['tsconfig.json'], ['README.md']]) {
     const src = path.join(HERE, 'template', f);
     if (fs.existsSync(src)) fs.writeFileSync(path.join(OUT, to || f), fs.readFileSync(src, 'utf8').replace(/__TITLE__/g, title));
   }
@@ -857,6 +857,10 @@ if (args.build) {
   const b = await run('npx', ['astro', 'build'], { quiet: true });
   if (b.code) { console.error(b.out.split('\n').filter((l) => /error|invalid|Location|mdoc|- /i.test(l)).join('\n')); console.error('Build failed — see above.'); process.exit(1); }
   step(`Built the static site in ${((Date.now() - tb) / 1000).toFixed(1)}s ${c.d('(dist/)')}`);
+  const llmsTxt = fs.readFileSync(path.join(OUT, 'dist/llms.txt'), 'utf8');
+  const llmsLinks = [...llmsTxt.matchAll(/^- \[.*?\]\((\S+?\.md)\)/gm)].map((m) => decodeURIComponent(new URL(m[1], 'https://x').pathname));
+  const llmsOk = llmsLinks.filter((p) => fs.existsSync(path.join(OUT, 'dist', p))).length;
+  step(`llms.txt for AI agents: ${llmsOk}/${llmsLinks.length} pages available as Markdown`);
   const ck = await run('node', [path.join(HERE, 'check.mjs'), 'dist'], { quiet: true });
   if (redirects.pairs.length) {
     // apply the same wildcard rule the hosts use, then make sure every target is a real built page

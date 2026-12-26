@@ -31,6 +31,7 @@ Tested on five real GitBook sites (Moonwell, Curvance, Virtuals Protocol, Kintsu
 | Internal links, `/pages/<id>` links | Rewritten to the new paths |
 | Old URLs | 301 redirects for Vercel, Netlify and Cloudflare Pages |
 | Logo, favicon, brand colour | Copied from the live site |
+| `llms.txt` and `.md` pages for AI agents | Rebuilt on every build: `llms.txt`, `llms-full.txt` and `/<page>.md` |
 
 Anything it can't convert cleanly is listed in `MIGRATION_REPORT.md`, and `--build` checks every link and image in the result.
 

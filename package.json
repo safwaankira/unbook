@@ -1,11 +1,13 @@
 {
   "name": "unbook",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Move a GitBook docs site to a self-hosted Astro Starlight site in one command.",
   "type": "module",
   "bin": { "unbook": "unbook.mjs" },
   "files": ["unbook.mjs", "check.mjs", "template", "README.md", "LICENSE"],
   "engines": { "node": ">=18" },
-  "keywords": ["gitbook", "migration", "docs", "starlight", "astro", "static-site"],
+  "keywords": ["gitbook", "migration", "docs", "starlight", "astro", "static-site", "llms-txt"],
+  "scripts": { "test": "node --test" },
+  "repository": { "type": "git", "url": "git+https://github.com/safwaankira/unbook.git" },
   "license": "MIT"
 }
