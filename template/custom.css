@@ -55,6 +55,18 @@ starlight-tabs [role='tablist'] { overflow-x: auto; scrollbar-width: thin; borde
 starlight-tabs .tab > [role='tab'] { border-bottom: 0; padding: 0.6rem 1.1rem; font-size: 0.92rem; font-weight: 500; color: var(--sl-color-gray-3); } starlight-tabs .tab { margin-bottom: 0; } starlight-tabs .tab [role='tab'][aria-selected='true'] { background: var(--sl-color-bg); color: var(--sl-color-accent); font-weight: 600; }
 starlight-tabs > [role='tabpanel'] { padding: 1rem; margin: 0; }
 
+/* a parent page: its link, then a button that opens the pages under it */
+.ub-nav .parent { position: relative; } .ub-nav .parent > a { padding-inline-end: 2.6rem; } .ub-nav .parent > details > summary { position: absolute; inset: 0 0 auto auto; width: 2.4rem; height: 2.15rem; justify-content: center; border-radius: 0.45rem; } .ub-nav .parent > details > summary svg { margin: 0; } .ub-nav .parent > details > summary:hover { background: color-mix(in srgb, var(--sl-color-white) 6%, transparent); }
+
+/* cards */
+.card-grid { gap: 1rem; } .card-grid > * { margin-top: 0; }
+.ub-card { position: relative; display: flex; flex-direction: column; gap: 0.3rem; padding: 1rem 1.15rem; border: 1px solid var(--ub-line); border-radius: var(--ub-radius); overflow: hidden; } .ub-card.link:hover { border-color: var(--sl-color-accent); background: var(--ub-tint); }
+.sl-markdown-content .ub-card > * { margin: 0; } .sl-markdown-content .ub-card img { margin: -1rem -1.15rem 0.7rem; width: calc(100% + 2.3rem); max-width: none; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0; }
+.ub-card p { font-size: 0.92rem; line-height: 1.5; color: var(--sl-color-gray-3); } .ub-card .ub-card-title { font-size: 1rem; font-weight: 600; color: var(--sl-color-white); } .sl-markdown-content .ub-card a { color: inherit; text-decoration: none; } .ub-card-more { position: relative; z-index: 1; padding-block-start: 0.35rem; } .sl-markdown-content .ub-card-more p { margin: 0; } .sl-markdown-content .ub-card .ub-card-more a { color: var(--sl-color-text-accent); } .ub-card .ub-card-title a::after { content: ''; position: absolute; inset: 0; } .ub-card .ub-card-host { font-size: 0.8rem; }
+
+/* maths */
+.ub-math { overflow-x: auto; padding: 0.25rem 0; }
+
 /* steps */
 .sl-markdown-content .ub-steps { list-style: none; padding: 0; counter-reset: ub-step; }
 .sl-markdown-content .ub-steps > li { counter-increment: ub-step; position: relative; margin: 0; padding: 0 0 1.75rem 3rem; min-height: 2.5rem; }

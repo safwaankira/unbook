@@ -1,0 +1,14 @@
+---
+// A card, with or without a link and a picture.
+const { title, href: to, description, image } = Astro.props;
+const href = /^(https?:|mailto:|tel:|[/#.])/i.test(to || '') ? to : undefined; // never javascript:
+const out = href && /^https?:/i.test(href) && URL.canParse(href);
+---
+
+<div class:list={['ub-card', { link: href }]}>
+  {image && <img src={image} alt="" loading="lazy" decoding="async" />}
+  <p class="ub-card-title">{href ? <a href={href}>{title}</a> : title}</p>
+  {description && description !== href && <p>{description}</p>}
+  {Astro.slots.has('default') && <div class="ub-card-more"><slot /></div>}
+  {out && <p class="ub-card-host">{new URL(href).host}</p>}
+</div>

@@ -7,10 +7,13 @@ export default defineMarkdocConfig({
   tags: {
     expandable: {
       render: component('./src/components/Expandable.astro'),
-      attributes: { title: { type: String, required: true } },
+      attributes: { id: { type: String }, title: { type: String, required: true } },
     },
     steplist: { render: component('./src/components/StepList.astro') },
-    step: { render: component('./src/components/Step.astro'), attributes: { title: { type: String } } },
+    step: { render: component('./src/components/Step.astro'), attributes: { title: { type: String }, id: { type: String } } },
+    doccard: { render: component('./src/components/DocCard.astro'), attributes: { title: { type: String, required: true }, href: { type: String }, description: { type: String }, image: { type: String } } },
+    math: { render: component('./src/components/Math.astro'), selfClosing: true, inline: true, attributes: { tex: { type: String, required: true } } },
+    mathblock: { render: component('./src/components/MathBlock.astro'), selfClosing: true, attributes: { tex: { type: String, required: true } } },
     video: {
       render: component('./src/components/Video.astro'),
       selfClosing: true,

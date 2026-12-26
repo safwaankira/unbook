@@ -1,0 +1,8 @@
+---
+// Maths, drawn when the site is built. Nothing runs in the reader's browser.
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+const html = katex.renderToString(Astro.props.tex, { throwOnError: false, strict: 'ignore', trust: false, maxExpand: 300 });
+---
+
+<span set:html={html} />

@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import markdoc from '@astrojs/markdoc';
 import llms from './llms.mjs';
+import guard from './guard.mjs';
 
 const title = __TITLE__;
 const sidebar = __SIDEBAR__;
@@ -10,6 +11,7 @@ const sidebar = __SIDEBAR__;
 export default defineConfig({
   site: __SITE__, // set to your new docs domain
   integrations: [
+    guard(), // stops the build if a page tries to pull in a file from outside src/
     markdoc(),
     starlight({
       title,

@@ -77,7 +77,7 @@ footer a,.bar a{display:inline-block;padding-block:.35rem}
   <div class="bar"><b>Unbook</b><a href="https://github.com/safwaankira/unbook">GitHub</a></div>
   <h1>Leave GitBook.<br>Keep your docs.</h1>
   <div class="say">
-    <p>One command copies your public GitBook site into a docs site you own: same pages, same look, and every current page link redirects to its new address.</p>
+    <p>One command copies your public GitBook site into a docs site you own: same pages, your look, and your old page addresses redirect to the new ones.</p>
     <div class="cmd"><code tabindex="0" aria-label="Command">npx github:safwaankira/unbook https://docs.yours.xyz --build</code><button type="button" id="copy">Copy</button></div>
   </div>
 </div></header>
@@ -98,19 +98,19 @@ footer a,.bar a{display:inline-block;padding-block:.35rem}
   <h2>What comes with you</h2>
   <div><dl>
     <div><dt>Your look</dt><dd>Logo, favicon, colours, header, cover image and header links, in light and dark.</dd></div>
-    <div><dt>Your pages</dt><dd>Sidebar sections, tabs, tables, FAQs, code and cards. Images and files move onto your own site.</dd></div>
+    <div><dt>Your pages</dt><dd>Sidebar sections, tabs, tables, FAQs, code, maths and cards. Images and files move onto your own site.</dd></div>
     <div><dt>Your page links</dt><dd>Each current GitBook page address redirects to its new page on Vercel, Netlify or Cloudflare.</dd></div>
     <div><dt>Search</dt><dd>Built in, with nothing to sign up for. GitBook’s AI assistant does not come over.</dd></div>
     <div><dt>Files for AI agents</dt><dd>llms.txt and a plain Markdown copy of every page, remade on each build.</dd></div>
     <div><dt>What stays behind</dt><dd>The GitBook badge, the sponsor box and the hosting.</dd></div>
   </dl>
-  <p class="proof">Latest test: four live project docs, 296 pages, all converted, no broken links.</p>
-  <p class="no">Not yet: API reference blocks (you get a link instead), page variants, several languages, and private spaces unless you export them. Whatever can’t be converted cleanly is listed in a report.</p></div>
+  <p class="proof">Latest test: six live docs sites, 776 pages, all converted, no broken page links.</p>
+  <p class="no">Not yet: API reference blocks (you get a link instead), page variants, several languages, and private spaces unless you export them. What it couldn’t carry over is listed in a report, so read that before you switch.</p></div>
 </section>
 <section class="steps"><div class="wrap">
   <h2>Three steps to switch</h2>
   <ol>
-    <li><h3>Run the command</h3><p>You get a folder with the finished site and a check of every link.</p></li>
+    <li><h3>Run the command</h3><p>You get a folder with the finished site and a check of every link inside it.</p></li>
     <li><h3>Put it online</h3><p>It’s plain files, so any static host works, free ones included.</p></li>
     <li><h3>Point your domain</h3><p>Move your docs domain over, then close GitBook.</p></li>
   </ol>
@@ -128,7 +128,7 @@ const set=()=>win.style.setProperty('--x',cut.value+'%');let raf;cut.oninput=()=
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver'in window){cut.value=100;const io=new IntersectionObserver(([e])=>{if(!e.isIntersecting)return;io.disconnect();let t0;const go=(t)=>{t0??=t+1100;const k=Math.min(1,Math.max(0,(t-t0)/1700)),z=k<.5?2*k*k:1-(2-2*k)**2/2;cut.value=100-48*z;set();if(k<1)raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)},{threshold:.45});io.observe(win)}
 // Same contrast rule Unbook uses on your real site: text always reads at 4.5:1 or better.
 const rgb=(h)=>[1,3,5].map((i)=>parseInt(h.slice(i,i+2),16)),lum=(c)=>c.map((v)=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0),con=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)},css=(c)=>`rgb(${c.map(Math.round).join(' ')})`;
-const mix=(a,b,k)=>a.map((v,i)=>v*(1-k)+b[i]*k),read=(c)=>{for(let k=0;k<=1;k+=.02){const m=mix(c,[28,28,32],k);if(con(m,[255,255,255])>=4.6)return m}return[28,28,32]};
+const mix=(a,b,k)=>a.map((v,i)=>v*(1-k)+b[i]*k),read=(c)=>{const tint=mix(c,[255,255,255],.88);for(let k=0;k<=1;k+=.02){const m=mix(c,[28,28,32],k);if(con(m,tint)>=4.6)return m}return[28,28,32]};
 let col='#ffcf33';
 function paint(h){col=h;const c=rgb(h),on=con(c,[255,255,255])>=4.5?[255,255,255]:[17,17,17],a=read(c),r=document.documentElement.style;r.setProperty('--brand',h);r.setProperty('--on',css(on));
   for(const f of frames){const s=f.contentDocument?.documentElement?.style;if(!s)continue;for(const[k,v]of Object.entries({'--ub-brand':h,'--ub-head':h,'--ub-head-ink':css(on),'--sl-color-accent':css(a),'--sl-color-accent-high':css(a),'--sl-color-accent-low':css(mix(c,[255,255,255],.88))}))s.setProperty(k,v)}

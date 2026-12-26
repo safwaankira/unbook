@@ -51,11 +51,11 @@ test('a GitBook site keeps its logo, colours, header, cover and FAQs', async () 
   assert.deepEqual(colour(light, '--ub-head'), [30, 30, 90]);
   for (const t of [light, dark]) assert.ok(contrast(colour(t, '--sl-color-accent'), colour(t, '--sl-color-bg')) >= 4.5, 'link text must be readable');
   const faq = read('src/content/docs/faq.mdoc');
-  assert.match(faq, /\{% expandable title="Is it safe\?" %\}[\s\S]*\{% \/expandable %\}/); assert.doesNotMatch(faq, /<details>/);
+  assert.match(faq, /\{% expandable title="Is it safe\?" id="is-it-safe" %\}[\s\S]*\{% \/expandable %\}/); assert.doesNotMatch(faq, /<details>/);
   // pages hidden from the menu but linked, addresses GitBook forwards, and truly dead links
   assert.match(faq, /\[this\]\(\/hidden\/\), \[old\]\(\/faq\/\), \[dotted\]\(\/v12\/\), \[app\]\(https:\/\/app\.acme\.xyz\/x\) and \[gone\]\(\/gone\/\)/);
-  for (const f of ['hidden', 'deeper']) assert.match(read(`src/content/docs/${f}.mdoc`), /^---\npagefind: false\n/);
-  assert.match(read('src/content/docs/deeper.mdoc'), /\{% step title="Pick a mode" %\}\s+\{% aside type="caution" %\}[\s\S]*\{% \/aside %\}\s+\{% \/step %\}/);
+  for (const f of ['hidden', 'deeper']) assert.match(read(`src/content/docs/${f}.mdoc`), /^---\ntitle: ".*"\npagefind: false\n/);
+  assert.match(read('src/content/docs/deeper.mdoc'), /\{% step title="Pick a mode" id="pick-a-mode" %\}\s+\{% aside type="caution" %\}[\s\S]*\{% \/aside %\}\s+\{% \/step %\}/);
   assert.doesNotMatch(read('astro.config.mjs'), /hidden|deeper/);
   assert.ok(JSON.parse(read('redirects.json')).pairs.some((x) => x.from === '/old-faq' && x.to === '/faq/'));
   assert.match(read('src/content/docs/v12.mdoc'), /```liquid \{% process=false %\}\n\{% assign a = 1 %\}\nhi\n```/); // template code stays code

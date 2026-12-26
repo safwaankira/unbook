@@ -17,4 +17,6 @@ const home = isHome && !flat(sidebar).some((e) => e.isCurrent) ? flat(sidebar)[0
 <script is:inline>
   { const pane = document.getElementById('starlight__sidebar'), here = pane && pane.querySelector('[aria-current="page"]');
     if (here && here.offsetTop > pane.clientHeight - 80) pane.scrollTop = here.offsetTop - pane.clientHeight / 2; }
+  // code that scrolls sideways can be reached with the keyboard
+  addEventListener('load', () => document.querySelectorAll('.expressive-code pre').forEach((p) => { if (p.scrollWidth > p.clientWidth && !p.hasAttribute('tabindex')) { p.tabIndex = 0; p.setAttribute('role', 'region'); p.setAttribute('aria-label', 'Code'); } }));
 </script>

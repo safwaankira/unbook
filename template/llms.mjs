@@ -35,10 +35,13 @@ export function toMarkdown(body, abs) {
   const inline = [];
   body = body.replace(/(`+)(?!`)([^\n]*?[^`\n])\1(?!`)/g, (m) => { inline.push(m); return `\u0000I${inline.length - 1}\u0000`; });
   body = body
-    .replace(/\{%\s*(?:linkcard|card)\b((?:"(?:\\.|[^"\\])*"|[^"%])*)\/?%\}/g, (_, a) => {
+    .replace(/\{%\s*(?:linkcard|doccard|card)\b((?:"(?:\\.|[^"\\])*"|[^"%])*)\/?%\}/g, (_, a) => {
       const href = attr(a, 'href'), title = attr(a, 'title'), desc = attr(a, 'description');
       return `- ${href ? `[${title}](${href})` : `**${title}**`}${desc && desc !== href ? `: ${desc}` : ''}`;
     })
+    .replace(/\{%\s*math(?:block)?\b((?:"(?:\\.|[^"\\])*"|[^"%])*)\/%\}/g, (_, a) => `$$${attr(a, 'tex')}$$`)
+    .replace(/\{%\s*video\b((?:"(?:\\.|[^"\\])*"|[^"%])*)\/%\}/g, (_, a) => `[${attr(a, 'title') || 'Video'}](${attr(a, 'src')})`)
+    .replace(/^(#{1,6} .*?)[ \t]*\{% id="[^"]*" %\}[ \t]*$/gm, '$1')
     .replace(/\{%\s*aside\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => {
       const kind = { caution: 'Warning', danger: 'Danger', tip: 'Tip' }[attr(a, 'type')] || 'Note';
       return `**${attr(a, 'title') || kind}**\n`;

@@ -1,11 +1,14 @@
 ---
-// Autoplaying, looping, muted video — what GitBook GIFs become after Unbook re-encodes them.
+// A GitBook GIF, re-encoded as a silent looping video. It can be paused, and it stays still for people who ask for less motion.
 // The GitBook caption stays in the page text below, so the title is only used as the accessible label.
-const { src, title = '' } = Astro.props;
+const { src: from, title = '' } = Astro.props;
+const src = /^(https?:|\/)/i.test(from) ? from : undefined;
 ---
-<figure class="unbook-video">
-  <video src={src} autoplay loop muted playsinline preload="metadata" aria-label={title}></video>
-</figure>
+
+<figure class="unbook-video"><video src={src} controls loop muted playsinline preload="metadata" aria-label={title || 'Screen recording'}></video></figure>
+<script>
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll<HTMLVideoElement>('.unbook-video video').forEach((v) => v.play().catch(() => {}));
+</script>
 <style>
   .unbook-video { margin: 1.5rem 0; }
   .unbook-video video { width: 100%; height: auto; border-radius: 0.5rem; border: 1px solid var(--sl-color-gray-5); }

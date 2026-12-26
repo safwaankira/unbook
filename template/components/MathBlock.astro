@@ -1,0 +1,8 @@
+---
+// A formula on its own line.
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
+const html = katex.renderToString(Astro.props.tex, { displayMode: true, throwOnError: false, strict: 'ignore', trust: false, maxExpand: 300 });
+---
+
+<div class="ub-math" tabindex="0" role="region" aria-label="Formula" set:html={html} />
