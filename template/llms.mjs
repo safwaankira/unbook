@@ -43,7 +43,7 @@ export function toMarkdown(body, abs) {
       const kind = { caution: 'Warning', danger: 'Danger', tip: 'Tip' }[attr(a, 'type')] || 'Note';
       return `**${attr(a, 'title') || kind}**\n`;
     })
-    .replace(/\{%\s*step\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => (attr(a, 'title') ? `**Step: ${attr(a, 'title')}**\n` : ''))
+    .replace(/\{%\s*step\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => `**Step${attr(a, 'title') ? `: ${attr(a, 'title')}` : ''}**\n`)
     .replace(/\{%\s*expandable\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => `**${attr(a, 'title')}**\n`)
     .replace(/\{%\s*tabitem\b((?:"(?:\\.|[^"\\])*"|[^"%])*)%\}/g, (_, a) => `**${attr(a, 'label')}**\n`)
     .replace(/^[ \t]*\{%(?:"(?:\\.|[^"\\])*"|[^"%])*%\}[ \t]*$/gm, '') // closing tags and wrappers

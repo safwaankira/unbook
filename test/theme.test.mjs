@@ -21,15 +21,17 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>';
 const PAGES = {
   '/llms.txt': '# Acme Docs\n\n- [Welcome](/readme.md): What Acme does.\n- [FAQ](/faq.md)\n',
   '/readme.md': '# Welcome\n\nWhat Acme does.\n\nHello.\n',
-  '/hidden.md': '# Hidden page\n\nNot in the menu. See [more](/deeper.md).\n', '/deeper.md': '# Deeper\n\n{% stepper %}\n{% step %}\n### Pick a **mode**\n\n{% hint style="warning" %}\nCareful.\n{% endhint %}\n{% endstep %}\n{% endstepper %}\n',
-  '/faq.md': '# FAQ\n\nSee [this](/hidden.md), [old](/old-faq.md) and [gone](/gone.md).\n\n<details>\n\n<summary>Is it safe?</summary>\n\nRead the [welcome page](/readme.md).\n\n</details>\n',
+  '/v1.2.md': '# Notes\n\n```liquid\n{% assign a = 1 %}\nhi\n```\n', '/hidden.md': '# Hidden page\n\nNot in the menu. See [more](/deeper.md).\n', '/deeper.md': '# Deeper\n\n{% stepper %}\n{% step %}\n### Pick a **mode**\n\n{% hint style="warning" %}\nCareful.\n{% endhint %}\n{% endstep %}\n{% endstepper %}\n',
+  '/faq.md': '# FAQ\n\nSee [this](/hidden.md), [old](/old-faq.md), [dotted](/v1.2.md), [app](/app) and [gone](/gone.md). [in](/inside)\n\n<details>\n\n<summary>Is it safe?</summary>\n\nRead the [welcome page](/readme.md).\n\n</details>\n',
 };
 
 test('a GitBook site keeps its logo, colours, header, cover and FAQs', async () => {
   const server = http.createServer((q, r) => {
     const p = q.url.split('?')[0];
     if (p === '/old-faq') { r.writeHead(307, { location: '/faq' }); return r.end(); }
-    if (['/faq', '/hidden', '/deeper'].includes(p)) { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<!doctype html>'); }
+    if (p === '/inside') { r.writeHead(302, { location: 'http://169.254.169.254/latest' }); return r.end(); }
+    if (p === '/app') { r.writeHead(302, { location: 'https://app.acme.xyz/x' }); return r.end(); }
+    if (['/faq', '/hidden', '/deeper', '/v1.2', '/deck.pdf'].includes(p)) { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<!doctype html>'); }
     const type = p.endsWith('.svg') ? 'image/svg+xml' : p === '/' ? 'text/html' : 'text/plain', body = p.endsWith('.svg') ? SVG : p === '/' ? HTML : PAGES[p];
     r.writeHead(body ? 200 : 404, { 'content-type': type }); r.end(body || '');
   });
@@ -51,12 +53,15 @@ test('a GitBook site keeps its logo, colours, header, cover and FAQs', async () 
   const faq = read('src/content/docs/faq.mdoc');
   assert.match(faq, /\{% expandable title="Is it safe\?" %\}[\s\S]*\{% \/expandable %\}/); assert.doesNotMatch(faq, /<details>/);
   // pages hidden from the menu but linked, addresses GitBook forwards, and truly dead links
-  assert.match(faq, /\[this\]\(\/hidden\/\), \[old\]\(\/faq\/\) and \[gone\]\(\/gone\/\)/);
+  assert.match(faq, /\[this\]\(\/hidden\/\), \[old\]\(\/faq\/\), \[dotted\]\(\/v12\/\), \[app\]\(https:\/\/app\.acme\.xyz\/x\) and \[gone\]\(\/gone\/\)/);
   for (const f of ['hidden', 'deeper']) assert.match(read(`src/content/docs/${f}.mdoc`), /^---\npagefind: false\n/);
   assert.match(read('src/content/docs/deeper.mdoc'), /\{% step title="Pick a mode" %\}\s+\{% aside type="caution" %\}[\s\S]*\{% \/aside %\}\s+\{% \/step %\}/);
   assert.doesNotMatch(read('astro.config.mjs'), /hidden|deeper/);
   assert.ok(JSON.parse(read('redirects.json')).pairs.some((x) => x.from === '/old-faq' && x.to === '/faq/'));
-  assert.match(read('MIGRATION_REPORT.md'), /link to \/gone\/ — no such page \(dead on the GitBook site too\)/); assert.doesNotMatch(read('MIGRATION_REPORT.md'), /link to \/(hidden|deeper|old-faq)/);
+  assert.match(read('src/content/docs/v12.mdoc'), /```liquid \{% process=false %\}\n\{% assign a = 1 %\}\nhi\n```/); // template code stays code
+  assert.ok(JSON.parse(read('redirects.json')).pairs.some((x) => x.from === '/v1.2' && x.to === '/v12/'));
+  assert.doesNotMatch(faq + read('redirects.json') + read('public/vercel.json'), /169\.254/); // never follows a site into a private network
+  assert.match(read('MIGRATION_REPORT.md'), /link to \/gone\/ — no such page \(nothing readable at that address on GitBook either\)/); assert.doesNotMatch(read('MIGRATION_REPORT.md'), /link to \/(hidden|deeper|old-faq)/);
 });
 
 test('--brand and --header colour a Git Sync folder, and bad colours stop early', async () => {

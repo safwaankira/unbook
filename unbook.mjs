@@ -96,7 +96,7 @@ function toSlug(p) {
   let s = p.replace(/^\/+|\/+$/g, '').replace(/\.md$/i, '');
   s = s.replace(/(^|\/)README$/i, '').replace(/(^|\/)index$/i, '');
   // match Astro/Starlight's own slugger so links, files and redirects agree (e.g. "g.a.m.e.-x" → "game-x")
-  return s.replace(/\/+$/, '').split('/').map((seg) => seg.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s+/g, '-')).join('/');
+  return s.replace(/\/+$/, '').split('/').map((seg) => seg.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s+/g, '-')).filter(Boolean).join('/');
 }
 
 // ---------- discovery ----------
@@ -134,7 +134,7 @@ function urlToRel(href, base) {
   if (u.host !== b.host) return null;
   let p = decodeURIComponent(u.pathname);
   const bp = b.pathname.replace(/\/$/, '');
-  if (bp && !p.startsWith(bp)) return null;
+  if (bp && p !== bp && !p.startsWith(bp + '/')) return null;
   p = p.slice(bp.length).replace(/\.md$/i, '');
   return p.replace(/^\/+/, '');
 }
@@ -213,6 +213,7 @@ async function discoverOnline(base) {
       const rel = urlToRel(n.href, base);
       if (rel !== null) {
         n.slug = toSlug(rel);
+        if (pages.has(n.slug) && pages.get(n.slug).url !== new URL(n.href, base).href.replace(/\.md$/i, '')) warn(n.slug || 'index', `${n.href} has the same new address as another page, so it was left out`);
         if (!pages.has(n.slug)) pages.set(n.slug, { slug: n.slug, url: new URL(n.href, base).href.replace(/\.md$/i, ''), title: n.label, about: n.about });
       } else n.external = n.href;
     }
@@ -368,6 +369,7 @@ function convertBlocks(md, ctx) {
   return md;
 }
 
+const asWritten = new Map(); // our slug → the path GitBook's own link used ("v1.2" becomes "v12")
 function rewriteLinks(md, ctx) {
   const fix = (href) => {
     href = href.replace(/^<|>$/g, '');
@@ -381,6 +383,7 @@ function rewriteLinks(md, ctx) {
       if (!ctx.base) return href;
       const rel = urlToRel(new URL(h, ctx.base).href, ctx.base);
       if (rel === null) return href;
+      if (toSlug(rel) !== rel) asWritten.set(toSlug(rel), rel);
       return '/' + (toSlug(rel) ? toSlug(rel) + '/' : '') + (hash ? '#' + hash : '');
     }
     if (/\.(png|jpe?g|gif|svg|webp|pdf|zip|mp4)$/i.test(h)) return href;
@@ -502,7 +505,7 @@ async function convertPage(page, ctx0) {
     ctx.file = page.file; ctx.relFile = path.relative(ctx0.dir, page.file).split(path.sep).join('/');
   } else {
     md = await get(page.url.replace(/\/$/, '') + '.md').catch(() => null);
-    if (!md || /^\s*<!doctype html/i.test(md)) md = await get(page.url, {}).catch(() => null);
+    if (!page.hidden && (!md || /^\s*<!doctype html/i.test(md))) md = await get(page.url, {}).catch(() => null);
     if (!md || /^\s*<!doctype html/i.test(md)) { warn(page.slug, 'could not fetch markdown'); return null; }
     if (/The URL `[^`]*` does not exist|^#\s*Page not found/im.test(md.slice(0, 600))) { if (page.slug) warn(page.slug, 'GitBook returned its 404 page — skipped'); return null; }
   }
@@ -515,7 +518,7 @@ async function convertPage(page, ctx0) {
   });
   const rawFence = (f) => {
     if (!/\{%/.test(f.split('\n').slice(1).join('\n'))) return f;
-    return f.replace(/^([`~]+[^\n]*?)(?:\s*\{%([^%]*)%\})?\n/, (m, head, a) => `${head.trimEnd() || head} {% ${a ? a.trim() + ' ' : ''}process=false %}\n`);
+    return f.replace(/^([`~]+[^\n]*?)(?:[ \t]*\{%([^%\n]*)%\})?\n/, (m, head, a) => `${head.trimEnd() || head} {% ${a ? a.trim() + ' ' : ''}process=false %}\n`);
   };
   const restore = (s) => s.replace(/\u0000F(\d+)\u0000/g, (_, i) => rawFence(fences[+i]));
   // code-with-title wrapper needs the fence visible → handle before protecting
@@ -530,6 +533,7 @@ async function convertPage(page, ctx0) {
   md = protect(md);
   for (let prev; prev !== md;) { prev = md; md = md.replace(/(`[^`\n]+)``(?=[^`\n]+`)/, '$1`, `'); }
   md = convertHtml(md, ctx);
+  md = md.replace(/!\[[^\]]*\]\(\s*\)/g, ''); // a picture with no address would stop the build
   md = convertBlocks(md, ctx);
   md = rewriteLinks(md, ctx);
   // Markdoc block tags must sit at column 0 on their own line, separated from lists/paragraphs.
@@ -688,7 +692,7 @@ async function fetchBrand(baseUrl) {
   const light = logos.find((m) => /\bblock dark:hidden\b/.test(m[1])) || logos[0];
   const dark = logos.find((m) => /\bhidden dark:block\b/.test(m[1]));
   const emoji = !light && stripTags((home.match(/font-emoji[^>]*>([^<]+)</) || [])[1] || '');
-  if (emoji) { ensureDir(path.join(OUT, 'src/assets')); fs.writeFileSync(path.join(OUT, 'src/assets/logo.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text x="16" y="25" font-size="25" text-anchor="middle">${emoji}</text></svg>\n`); brand.logo = { src: './src/assets/logo.svg', alt: '', replacesTitle: false }; brand.applied.push('logo'); }
+  if (emoji) { ensureDir(path.join(OUT, 'src/assets')); fs.writeFileSync(path.join(OUT, 'src/assets/logo.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text x="16" y="25" font-size="25" text-anchor="middle">${emoji.replace(/[<>&]/g, '')}</text></svg>\n`); brand.logo = { src: './src/assets/logo.svg', alt: '', replacesTitle: false }; brand.applied.push('logo'); }
   if (light) {
     const lg = await dl(unwrap(light[2]), 'logo-light');
     const dk = dark && dark[2] !== light[2] ? await dl(unwrap(dark[2]), 'logo-dark') : null;
@@ -747,7 +751,21 @@ const written = (await pool(disc.pages, 6, async (p) => {
 })).filter(Boolean);
 // GitBook keeps pages out of its menu and llms.txt that other pages still link to, and it forwards old
 // addresses. Follow every link we have no page for: convert the hidden page, or point at where GitBook forwards.
-const forwards = []; // { from, slug, to }: addresses GitBook forwards → our page
+const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');
+// Follow a site's own forwards by hand, and never fetch an address outside the site we were asked to convert.
+async function follow(url) {
+  let at = new URL(url);
+  for (let hop = 0; hop < 6; hop++) {
+    const r = await fetch(at, { headers: { 'user-agent': UA['user-agent'], accept: 'text/html' }, redirect: 'manual', signal: AbortSignal.timeout(20000) });
+    const to = r.status >= 300 && r.status < 400 && r.headers.get('location');
+    if (!to) { await r.body?.cancel(); return r.ok ? { url: at.href } : {}; }
+    at = new URL(to, at);
+    if (at.origin !== new URL(base).origin) return at.protocol === 'https:' && /[a-z]$/i.test(at.hostname) && !/(^|\.)(localhost|local|internal)$/i.test(at.hostname) ? { away: at.href } : {};
+  }
+  return {};
+}
+const MAX_HIDDEN = 500;
+const forwards = []; // { from, slug, to }: an address GitBook forwards, as linked and as our slug, and where it goes
 const hiddenPages = [];
 const known = new Map(written.map((w) => [w.slug, w]));
 const adding = new Map();
@@ -756,8 +774,9 @@ async function addHidden(rel) {
   const slug = toSlug(rel);
   if (known.has(slug)) return slug;
   if (homeRel !== null && slug === toSlug(homeRel)) return ''; // the docs root forwards here, so it is our home page
+  if (!adding.has(slug) && adding.size >= MAX_HIDDEN) { warn(slug, `more than ${MAX_HIDDEN} pages hidden from the menu, this one was left out`); return null; }
   if (!adding.has(slug)) adding.set(slug, (async () => {
-    const page = { slug, url: `${base}/${encodeURI(rel)}`, title: null, hidden: true };
+    const page = { slug, url: `${base}/${encPath(rel)}`, title: null, hidden: true };
     const w = await convertPage(page, { base, dir, gbIds, abouts }).catch(() => null);
     if (!w) return null;
     disc.pages.push(page); written.push(w); known.set(slug, w); hiddenPages.push(slug);
@@ -796,16 +815,17 @@ for (let round = 0; base && round < 6; round++) {
   await pool(ids, 4, resolveId);
   await pool([...dead], 4, async (t) => {
     try {
-      const r = await fetch(`${base}/${encodeURI(t)}`, { headers: { 'user-agent': UA['user-agent'], accept: 'text/html' }, redirect: 'follow' });
-      const rel = r.ok ? urlToRel(r.url, base) : null;
+      const was = asWritten.get(t) || t, r = await follow(`${base}/${encPath(was)}`);
+      if (r.away) forwards.push({ from: was, slug: t, to: r.away }); // forwarded to another site
+      const rel = r.url ? urlToRel(r.url, base) : null;
       if (rel === null) return;
       const slug = await addHidden(rel);
-      if (slug !== null && slug !== t) forwards.push({ from: t, slug, to: '/' + (slug ? slug + '/' : '') });
+      if (slug !== null && slug !== t) forwards.push({ from: was, slug: t, to: '/' + (slug ? slug + '/' : '') });
     } catch {}
   });
 }
 if (forwards.length) {
-  const to = new Map(forwards.map((x) => [x.from, x.to]));
+  const to = new Map(forwards.map((x) => [x.slug, x.to]));
   for (const f of docFiles(DOCS)) { const src = fs.readFileSync(f, 'utf8'); const out = src.replace(LINK, (m, a, b) => { const t = to.get(linkSlug(a || b)); return t ? m.replace(a || b, () => t) : m; }); if (out !== src) fs.writeFileSync(f, out); }
 }
 step(`Converted ${c.b(report.pages)} pages${hiddenPages.length ? ` (${hiddenPages.length} hidden from the menu but linked)` : ''}, self-hosted ${c.b(report.images)} images${report.videos.length ? `, turned ${c.b(report.videos.length)} GIFs into MP4` : ''}`);
@@ -843,7 +863,7 @@ for (const f of walkDocs(DOCS)) {
   for (const m of src.matchAll(/\]\((\/[^)#\s]*)(#[^)\s]*)?\)|href="(\/[^"#]*)/g)) {
     const t = (m[1] || m[3]).replace(/^\/|\/$/g, '');
     if (t === '' || t.startsWith('assets/') || slugSet.has(t)) continue;
-    warn(pageSlug || 'index', `link to /${t}/ — no such page${base ? ' (dead on the GitBook site too)' : ''}`);
+    warn(pageSlug || 'index', `link to /${t}/ — no such page${base ? ' (nothing readable at that address on GitBook either)' : ''}`);
   }
   fs.writeFileSync(f, src);
 }
@@ -896,17 +916,19 @@ if (base) {
     const oldPath = pg && pg.url ? new URL(pg.url).pathname.replace(/\/+$/, '') || '/' : (bp + (w.slug ? '/' + w.slug : '')) || '/';
     redirects.pairs.push({ from: oldPath, to: '/' + (w.slug ? w.slug + '/' : '') });
   }
-  for (const x of forwards) redirects.pairs.push({ from: `${bp}/${x.from}`, to: x.to }); // addresses GitBook itself forwarded
+  for (const x of forwards) { const from = `${bp}/${encPath(x.from)}`; if (!redirects.pairs.some((p) => p.from === from)) redirects.pairs.push({ from, to: x.to }); } // addresses GitBook itself forwarded
   // pages whose path changed beyond the base-path move (slug cleanup, e.g. dots) need their own rule
   const strip = (p) => (bp && (p === bp || p.startsWith(bp + '/')) ? p.slice(bp.length) || '/' : p);
   const exact = redirects.pairs.filter((x) => strip(x.from).replace(/\/?$/, '/') !== x.to);
   redirects.exact = exact;
+  const nlFrom = (p) => p.replace(/:/g, '%3A').replace(/\*/g, '%2A'); // ":" and "*" are wildcards in these files
+  const vFrom = (p) => p.replace(/[:*+?(){}\[\]\\]/g, '\\$&');
   const nl = [`# Old GitBook URLs → new pages (Netlify + Cloudflare Pages)`];
-  for (const x of exact) nl.push(`${x.from}  ${x.to}  301`, `${x.from}/  ${x.to}  301`);
+  for (const x of exact) nl.push(`${nlFrom(x.from)}  ${x.to}  301`, `${nlFrom(x.from)}/  ${x.to}  301`);
   if (bp) nl.push(`${bp}  /  301`, `${bp}/  /  301`, `${bp}/*  /:splat  301`);
   const vRedirects = [
     // Vercel applies trailingSlash first (/a/b → /a/b/), so each source is matched with its slash
-    ...exact.flatMap((x) => [{ source: x.from + '/', destination: x.to, statusCode: 301 }, { source: x.from, destination: x.to, statusCode: 301 }]),
+    ...exact.flatMap((x) => [{ source: vFrom(x.from) + '/', destination: x.to, statusCode: 301 }, { source: vFrom(x.from), destination: x.to, statusCode: 301 }]),
     ...(bp ? [{ source: bp, destination: '/', statusCode: 301 }, { source: `${bp}/:path(.*)`, destination: '/:path', statusCode: 301 }] : []),
   ];
   if (nl.length > 1) fs.writeFileSync(path.join(OUT, 'public/_redirects'), nl.join('\n') + '\n');
@@ -958,6 +980,7 @@ if (args.build) {
     const bp = redirects.basePath;
     const apply = (p) => { const ex = (redirects.exact || []).find((x) => x.from === p); if (ex) return ex.to; return bp && (p === bp || p.startsWith(bp + '/')) ? p.slice(bp.length) || '/' : p; };
     const missing = redirects.pairs.filter(({ from }) => {
+      if (/^https?:/.test(apply(from))) return false;
       const t = apply(from).replace(/\/?$/, '/');
       return !fs.existsSync(path.join(OUT, 'dist', decodeURIComponent(t), 'index.html'));
     });
