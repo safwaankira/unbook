@@ -1,14 +1,74 @@
-/* Brand it: swap these two to the project's colors. */
-:root { --sl-color-accent: #4f46e5; --sl-color-accent-high: #c7d2fe; --sl-color-accent-low: #1e1b4b; }
-:root[data-theme='light'] { --sl-color-accent: #4338ca; --sl-color-accent-high: #1e1b4b; --sl-color-accent-low: #e0e7ff; }
+/* Unbook theme. Your brand lives in the variables at the end of this file. */
+@import '@fontsource-variable/inter';
+:root { --sl-font: 'Inter Variable'; --sl-content-width: 47rem; --sl-sidebar-width: 18.5rem; --ub-radius: 0.6rem; --ub-line: color-mix(in srgb, var(--sl-color-white) 13%, transparent); --ub-tint: color-mix(in srgb, var(--ub-brand) 10%, transparent); --sl-color-hairline: var(--ub-line); --sl-color-hairline-light: var(--ub-line); --sl-color-hairline-shade: var(--ub-line); --sl-color-bg-sidebar: var(--sl-color-bg); --sl-color-bg-nav: var(--sl-color-bg); --sl-color-text-accent: var(--sl-color-accent); }
+:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; border-radius: 4px; }
 
-/* GitBook "inline" token icons inside lists */
-.sl-markdown-content li img { display: inline-block; height: 1.3em; width: auto; vertical-align: -0.25em; margin: 0 0.35em 0 0; }
+/* header: the project's own band, logo and links */
+header.header { background: var(--ub-head, var(--sl-color-bg)); --sl-color-white: var(--ub-head-ink, inherit); }
+header.header .site-title { color: var(--ub-head-ink, var(--sl-color-white)); font-size: clamp(0.95rem, 4vw, 1.125rem); letter-spacing: -0.01em; gap: 0.65rem; } header.header .site-title span { text-overflow: ellipsis; }
+header.header .site-title img { height: 2rem; border-radius: 0; }
+header.header :is(starlight-theme-select, starlight-theme-select :is(label, select, svg), .ub-links a) { color: var(--ub-head-ink, var(--sl-color-gray-2)); }
+header.header site-search button[data-open-modal] { border-radius: var(--ub-radius); border-color: color-mix(in srgb, var(--ub-head-ink, var(--sl-color-white)) 26%, transparent); background: color-mix(in srgb, var(--ub-head-ink, var(--sl-color-white)) 5%, transparent); color: var(--ub-head-ink, var(--sl-color-gray-2)); }
+header.header site-search kbd { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+.ub-links { display: none; gap: 1.5rem; margin-inline-end: 0.75rem; } .ub-links a { text-decoration: none; font-size: 0.9rem; font-weight: 500; } .ub-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (min-width: 72rem) { .ub-links { display: flex; } header.header .social-icons::after { display: none; } }
+
+/* sidebar */
+.sidebar-pane { border-inline-end: 0; }
+.ub-nav { list-style: none; margin: 0; padding: 0; }
+.ub-nav .section + *, .ub-nav * + .section { margin-top: 1.6rem; }
+.ub-nav h2 { font-size: 0.8rem; font-weight: 700; line-height: 1.4; margin: 0 0 0.35rem; padding-inline: 0.75rem; color: var(--sl-color-white); }
+.ub-nav :is(a, summary > span) { display: block; padding: 0.42rem 0.75rem; border-radius: 0.45rem; font-size: 0.92rem; line-height: 1.4; color: var(--sl-color-gray-3); text-decoration: none; overflow-wrap: anywhere; }
+.ub-nav a:hover { color: var(--sl-color-white); background: color-mix(in srgb, var(--sl-color-white) 6%, transparent); }
+.ub-nav [aria-current='page'], .ub-nav [aria-current='page']:hover { color: var(--sl-color-accent); background: var(--ub-tint); font-weight: 600; }
+.ub-nav summary { display: flex; align-items: center; cursor: pointer; list-style: none; } .ub-nav summary::-webkit-details-marker { display: none; }
+.ub-nav summary > :first-child { flex: 1; } .ub-nav summary svg { flex: none; margin-inline: 0.25rem 0.5rem; color: var(--sl-color-gray-3); transition: rotate 0.15s; } .ub-nav [open] > summary svg { rotate: 90deg; }
+.ub-nav details > .ub-nav { margin: 0.15rem 0 0.4rem 0.9rem; padding-inline-start: 0.5rem; border-inline-start: 1px solid var(--ub-line); }
+
+/* page title */
+.main-pane .content-panel { padding-block: 2rem 0; border-top: 0; } .main-pane .content-panel + .content-panel { padding-block: 1.6rem 3rem; }
+.ub-crumbs ol { display: flex; flex-wrap: wrap; gap: 0.3rem; list-style: none; margin: 0 0 0.6rem; padding: 0; font-size: 0.85rem; font-weight: 500; color: var(--sl-color-gray-3); } .ub-crumbs a { color: var(--sl-color-accent); text-decoration: none; } .ub-crumbs a:hover { text-decoration: underline; } .ub-crumbs li + li::before { content: '/'; margin-inline-end: 0.3rem; color: var(--sl-color-gray-4); }
+#_top { font-size: clamp(1.9rem, 4vw, 2.4rem); line-height: 1.12; font-weight: 700; letter-spacing: -0.025em; color: var(--sl-color-white); text-wrap: balance; margin: 0; }
+.ub-lead { font-size: 1.15rem; line-height: 1.55; color: var(--sl-color-gray-3); margin: 0.75rem 0 0; text-wrap: pretty; }
+.ub-cover { display: block; width: 100%; aspect-ratio: 4 / 1; object-fit: cover; border-radius: var(--ub-radius); margin-bottom: 1.75rem; }
+
+/* text */
+.sl-markdown-content { --sl-text-h2: 1.6rem; --sl-text-h3: 1.25rem; --sl-text-h4: 1.08rem; line-height: 1.65; }
+.sl-markdown-content :is(h1, h2, h3, h4) { font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
+.sl-markdown-content a:not(:where(.not-content *)) { color: var(--sl-color-accent); text-decoration-thickness: 1px; text-underline-offset: 3px; } .sl-markdown-content a:not(:where(.not-content *)):hover { text-decoration-thickness: 2px; }
+.sl-markdown-content :is(img, video) { border-radius: var(--ub-radius); }
+.sl-markdown-content code:not(:where(.not-content *)) { border-radius: 0.3rem; }
+.sl-markdown-content li img { display: inline-block; height: 1.3em; width: auto; vertical-align: -0.25em; margin: 0 0.35em 0 0; border-radius: 0; }
 .sl-markdown-content li p { display: inline; }
+.expressive-code .frame { --ec-brdRad: var(--ub-radius); }
 
-/* GitBook-style bordered tab group; tab row scrolls on phones */
-starlight-tabs { display: block; border: 1px solid var(--sl-color-gray-5); border-radius: 0.5rem; padding: 0 1rem 1rem; }
-starlight-tabs [role='tablist'] { overflow-x: auto; scrollbar-width: thin; }
+/* tables */
+.ub-table { overflow-x: auto; border: 1px solid var(--ub-line); border-radius: var(--ub-radius); }
+.sl-markdown-content .ub-table table { display: table; width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 0.92rem; line-height: 1.5; }
+.sl-markdown-content .ub-table :is(th, td) { padding: 0.6rem 0.9rem; border: 0; border-inline-start: 1px solid var(--ub-line); min-width: 7.5rem; vertical-align: top; } .sl-markdown-content .ub-table :is(th, td):first-child { border-inline-start: 0; }
+.sl-markdown-content .ub-table th { background: color-mix(in srgb, var(--sl-color-white) 5%, transparent); font-weight: 600; text-align: start; } .sl-markdown-content .ub-table td { border-top: 1px solid var(--ub-line); }
+
+/* tabs */
+starlight-tabs { display: block; border: 1px solid var(--ub-line); border-radius: var(--ub-radius); overflow: hidden; }
+starlight-tabs [role='tablist'] { overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--ub-line); background: color-mix(in srgb, var(--sl-color-white) 5%, transparent); }
+starlight-tabs .tab > [role='tab'] { border-bottom: 0; padding: 0.6rem 1.1rem; font-size: 0.92rem; font-weight: 500; color: var(--sl-color-gray-3); } starlight-tabs .tab { margin-bottom: 0; } starlight-tabs .tab [role='tab'][aria-selected='true'] { background: var(--sl-color-bg); color: var(--sl-color-accent); font-weight: 600; }
+starlight-tabs > [role='tabpanel'] { padding: 1rem; margin: 0; }
+
+/* questions that open */
+.ub-expand { border: 1px solid var(--ub-line); border-radius: var(--ub-radius); }
+.ub-expand summary { padding: 0.8rem 1rem; font-weight: 550; cursor: pointer; color: var(--sl-color-gray-1); } .ub-expand summary:hover { color: var(--sl-color-accent); } .ub-expand > div { padding: 0 1rem 1rem 2.1rem; }
+.sl-markdown-content .ub-expand + .ub-expand { margin-top: -1px; } .ub-expand:has(+ .ub-expand) { border-end-start-radius: 0; border-end-end-radius: 0; } .ub-expand + .ub-expand { border-start-start-radius: 0; border-start-end-radius: 0; }
+
+/* notes: "note" takes the brand colour; tips, warnings and dangers keep theirs */
+.starlight-aside { border: 0; border-radius: var(--ub-radius); padding: 0.9rem 1.1rem; }
+.starlight-aside--note { --sl-color-asides-text-accent: var(--sl-color-accent); background: var(--ub-tint); } .starlight-aside--note .starlight-aside__title { color: var(--sl-color-accent); }
+.sl-link-card, .pagination-links a { border-radius: var(--ub-radius); border-color: var(--ub-line); box-shadow: none; } .sl-link-card:hover, .pagination-links a:hover { border-color: var(--sl-color-accent); background: var(--ub-tint); }
+
+/* on this page */
+.right-sidebar { border-inline-start: 0; } .right-sidebar h2 { font-size: 0.8rem; font-weight: 700; } .right-sidebar a { font-size: 0.85rem; }
+starlight-toc > nav > ul > li:first-child:not(:only-child) > a[href='#_top'], starlight-toc > nav > ul > li:first-child:has(> ul) > a[href='#_top'] { display: none; }
+/* phones: menu button matches the header */
+:root .sl-menu-button.sl-menu-button { background: transparent; color: var(--ub-head-ink, var(--sl-color-white)); box-shadow: none; }
 
 /* demo banner (Starlight's built-in banner, below the header) */
 .sl-banner { background: #facc15; color: #111; font-weight: 600; font-size: 0.85rem; }

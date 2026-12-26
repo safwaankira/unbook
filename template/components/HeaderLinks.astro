@@ -1,0 +1,7 @@
+---
+// The text links GitBook showed in the header. Edit src/brand.json.
+import brand from '../brand.json';
+const links = brand.headerLinks;
+---
+
+{links.length > 0 && <nav class="ub-links" aria-label="Site">{links.map((l) => <a href={l.href}>{l.label}</a>)}</nav>}

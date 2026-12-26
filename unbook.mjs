@@ -29,6 +29,8 @@ Options
   --site <url>         final docs URL, e.g. https://docs.example.xyz (for the sitemap)
   --demo [note]        add an "unofficial preview" banner + noindex (for sales previews)
   --no-brand           don't copy the logo, favicon and accent colour from GitBook
+  --brand <hex>        your brand colour, e.g. "#0f766e" (for --from, or to override GitBook's)
+  --header <hex>       paint the header in this colour
   --no-video           keep GIFs as GIFs instead of re-encoding them to MP4
   --no-images          keep linking images on GitBook's CDN (fast dry run)
   --max-image-mb <n>   largest file to self-host (default 8)
@@ -111,7 +113,7 @@ function parseMdNav(md, base) {
     const indent = li[1].replace(/\t/g, '  ').length;
     const label = unesc(li[2].trim());
     const href = li[3];
-    const node = { label, href, children: [] };
+    const node = { label, href, about: unesc((line.match(/\]\([^)\s]+\):\s+(.+)$/) || [])[1] || '').trim(), children: [] };
     while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
     stack[stack.length - 1].node.children.push(node);
     stack.push({ indent, node });
@@ -134,11 +136,12 @@ function urlToRel(href, base) {
 // llms.txt / sitemap lists are often flat. If so, rebuild GitBook's hierarchy from URL paths:
 // top-level path segment = sidebar group, deeper paths nest under their parent page.
 function treeFromPaths(nav) {
+  while (nav.length === 1 && nav[0].slug === undefined && !nav[0].external && nav[0].children.length) nav = nav[0].children; // llms.txt's own "Pages" heading
   const flat = [];
   const collect = (ns) => ns.forEach((n) => { if (n.slug !== undefined || n.external) flat.push({ ...n, children: [] }); collect(n.children); });
   collect(nav);
   const nested = nav.some((g) => g.children.some((c) => c.children.length)) || nav.filter((g) => g.label && !g.href).length > 2;
-  if (nested || flat.length < 8) return nav;
+  if (nested || flat.length < 8) return hideSections(nav);
   const WORDS = new Set(['dev', 'app', 'how', 'new', 'old', 'use', 'get', 'set', 'run', 'pay', 'buy', 'map', 'faq-']); const titleCase = (seg) => (seg.replace(/-\d+$/, '').length <= 3 && !WORDS.has(seg.replace(/-\d+$/, '')) ? seg.replace(/-\d+$/, '').toUpperCase() : seg.replace(/-\d+$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
   const bySlug = new Map(flat.filter((n) => n.slug !== undefined).map((n) => [n.slug, n]));
   const groups = new Map(); const roots = [];
@@ -153,6 +156,12 @@ function treeFromPaths(nav) {
     if (!groups.has(g)) { const grp = { label: brand.groupNames[g] || titleCase(g), segment: g, children: [] }; groups.set(g, grp); roots.push(grp); }
     groups.get(g).children.push(n);
   }
+  // every page sits in one folder and GitBook shows no section name: neither do we
+  const only = roots.filter((r) => r.segment);
+  if (only.length === 1 && !brand.groupNames[only[0].segment] && roots.every((r) => r === only[0] || !r.children.length)) roots.splice(roots.indexOf(only[0]), 1, ...only[0].children);
+  return hideSections(roots);
+}
+function hideSections(roots) {
   // GitBook can hide whole sections from its sidebar while the pages stay reachable. Its sidebar HTML links
   // every visible top-level section; a top-level section with no link there is hidden on GitBook, so leave it
   // out of ours too (its pages still build and redirect).
@@ -194,10 +203,11 @@ async function discoverOnline(base) {
   const pages = new Map();
   const walk = (nodes) => nodes.forEach((n) => {
     if (n.href) {
+      if (/\/llms\.txt$/.test(n.href)) { const r = urlToRel(n.href, base); n.segment = r ? r.split('/')[0] : undefined; delete n.href; walk(n.children); return; } // a section, not a page
       const rel = urlToRel(n.href, base);
       if (rel !== null) {
         n.slug = toSlug(rel);
-        if (!pages.has(n.slug)) pages.set(n.slug, { slug: n.slug, url: new URL(n.href, base).href.replace(/\.md$/i, ''), title: n.label });
+        if (!pages.has(n.slug)) pages.set(n.slug, { slug: n.slug, url: new URL(n.href, base).href.replace(/\.md$/i, ''), title: n.label, about: n.about });
       } else n.external = n.href;
     }
     walk(n.children);
@@ -271,9 +281,9 @@ function convertHtml(md, ctx) {
     const pad = (r) => [...r, ...Array(w - r.length).fill('')];
     return `\n| ${pad(rows[0]).join(' | ')} |\n|${' --- |'.repeat(w)}\n${rows.slice(1).map((r) => `| ${pad(r).join(' | ')} |`).join('\n')}\n`;
   });
-  // details/summary → aside with title
+  // details/summary → a question that opens
   md = md.replace(/<details>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi,
-    (_, s, body) => `\n{% aside type="note" title="${q(stripTags(s))}" %}\n${body.trim()}\n{% /aside %}\n`);
+    (_, s, body) => `\n{% expandable title="${q(stripTags(s))}" %}\n${body.trim()}\n{% /expandable %}\n`);
   // standalone images
   md = md.replace(/<img[^>]*>/gi, (t) => `![${(attr(t, 'alt') || '').replace(/[[\]]/g, '')}](${(attr(t, 'src') || '').replace(/\(/g, '%28').replace(/\)/g, '%29')})`);
   // anchors
@@ -289,6 +299,8 @@ function convertHtml(md, ctx) {
 }
 
 function convertBlocks(md, ctx) {
+  // GitBook's export sometimes puts a closing tag in the table's last row: | {% endtab %} |   |
+  md = md.replace(/^\|\s*(\{%\s*end\w+\s*%\})[\s|]*$/gm, '\n$1\n');
   // code blocks with titles
   md = md.replace(/\{%\s*code([^%]*)%\}\s*\n(```+)([^\n]*)\n([\s\S]*?)\n\2\s*\n?\{%\s*endcode\s*%\}/g, (_, a, fence, lang, body) => {
     const title = (a.match(/title="([^"]*)"/) || [])[1];
@@ -343,7 +355,7 @@ function convertBlocks(md, ctx) {
   // reusable content we can't resolve
   md = md.replace(/\{%\s*include\s+"([^"]*)"\s*%\}/g, (_, p) => { warn(ctx.slug, `reusable block ${p} not resolved`); return ''; });
   // anything else GitBook-ish: strip opening/closing, keep content
-  const known = /^(\/?(aside|tabs|tabitem|linkcard|card|cardgrid|steps|badge|linkbutton|icon|filetree)\b|title=)/;
+  const known = /^(\/?(aside|expandable|tabs|tabitem|linkcard|card|cardgrid|steps|badge|linkbutton|icon|filetree)\b|title=)/;
   md = md.replace(/\{%\s*([^%]*?)\s*\/?%\}/g, (m, inner) => {
     if (known.test(inner.trim())) return m;
     warn(ctx.slug, `unknown GitBook block "{% ${inner.split(/\s/)[0]} %}" stripped`);
@@ -452,7 +464,7 @@ async function localizeImages(md, ctx) {
   return md;
 }
 
-function frontmatter(md, fallbackTitle) {
+function frontmatter(md, fallbackTitle, about) {
   let meta = {};
   const fm = md.match(/^---\n([\s\S]*?)\n---\n?/);
   if (fm) {
@@ -462,6 +474,9 @@ function frontmatter(md, fallbackTitle) {
   let title = fallbackTitle;
   const h1 = md.match(/^\s*#\s+(.+)\s*\n/);
   if (h1) { title = h1[1].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim(); md = md.slice(h1[0].length); }
+  // the page description opens the .md export as an ordinary paragraph; show it as the lead line again
+  const plainText = (t) => stripTags(unesc(t)).replace(/[`*_]/g, '').trim(), first = md.trim().split(/\n\s*\n/)[0];
+  if (about && !meta.description && plainText(first) && about.has(plainText(first))) { meta.description = plainText(first); md = md.trim().slice(first.length); }
   const lines = ['---', `title: "${q(unesc(stripTags(title || 'Untitled')))}"`];
   if (meta.description && meta.description !== '>-') lines.push(`description: "${q(meta.description)}"`);
   lines.push('---', '');
@@ -519,7 +534,7 @@ async function convertPage(page, ctx0) {
     .replace(/^(\{%[^%]*%\})[ \t]*\n(?!\n)/gm, '$1\n\n');
   md = restore(md);
   md = await localizeImages(md, ctx);
-  md = frontmatter(md, page.title || page.slug);
+  md = frontmatter(md, page.title || page.slug, ctx.abouts);
   md = md.replace(/^#{1,6}[ \t]*(\*\*)?[ \t]*(\*\*)?[ \t]*$/gm, '').replace(/\n{3,}/g, '\n\n');
   const out = path.join(DOCS, (page.slug || 'index') + (page.slug ? '' : '') + '.mdoc');
   const target = page.slug ? path.join(DOCS, page.slug + '.mdoc') : path.join(DOCS, 'index.mdoc');
@@ -537,7 +552,7 @@ function buildSidebar(nav, written) {
     const kids = n.children.map((c) => conv(c, depth + 1)).filter(Boolean);
     const self = n.slug !== undefined && ok.has(n.slug) ? { label: n.label || titles[n.slug], link: '/' + (n.slug ? n.slug + '/' : '') } : n.external ? { label: n.label, link: n.external, attrs: { target: '_blank' } } : null;
     if (!kids.length) return self;
-    return { label: n.label || (self && self.label) || 'Section', collapsed: depth > 0, items: self ? [{ ...self, label: 'Overview' }, ...kids] : kids };
+    return { label: n.label || (self && self.label) || 'Section', collapsed: true, items: self ? [{ ...self, label: 'Overview', ...(self.link.startsWith('/') ? { attrs: { 'data-parent': '' } } : {}) }, ...kids] : kids };
   };
   let side = nav.map((n) => conv(n, 0)).filter(Boolean);
   if (!side.length) side = written.filter((w) => w.slug).map((w) => ({ label: w.title, link: '/' + w.slug + '/' }));
@@ -550,7 +565,7 @@ function writeProject(title, sidebar, sourceUrl) {
     .replace('__TITLE__', () => JSON.stringify(title)).replace('__SITE__', JSON.stringify(args.site || (sourceUrl ? new URL(sourceUrl).origin : 'https://example.com'))).replace('__SIDEBAR__', () => JSON.stringify(sidebar, null, 2))
     .replace('__LOGO__', brand.logo ? JSON.stringify(brand.logo) : 'undefined').replace('__FAVICON__', JSON.stringify(brand.favicon || '/favicon.svg'))
     .replace('__HEAD__', args.demo ? JSON.stringify([{ tag: 'meta', attrs: { name: 'robots', content: 'noindex,nofollow' } }]) : '[]')
-    .replace('__SOCIAL__', sourceUrl ? `[{ icon: 'external', label: 'Original docs', href: ${JSON.stringify(sourceUrl)} }]` : '[]');
+  ;
   fs.writeFileSync(path.join(OUT, 'astro.config.mjs'), t);
   for (const [f, to] of [['markdoc.config.mjs'], ['llms.mjs'], ['package.tmpl.json', 'package.json'], ['tsconfig.json'], ['README.md']]) {
     const src = path.join(HERE, 'template', f);
@@ -563,15 +578,26 @@ function writeProject(title, sidebar, sourceUrl) {
   fs.copyFileSync(path.join(HERE, 'template/content.config.ts'), path.join(OUT, 'src/content.config.ts'));
   ensureDir(path.join(OUT, 'src/styles'));
   let css = fs.readFileSync(path.join(HERE, 'template/custom.css'), 'utf8');
-  if (brand.colors) {
-    const { light: L, dark: D } = brand.colors;
-    if (brand.lightLogoIsWhite) css += `\n/* GitBook shows this white logo on a brand-coloured header; do the same in light mode */\n:root[data-theme='light'] header.header { background: ${L.accent}; border-color: transparent; }\n:root[data-theme='light'] header.header :is(.site-title, button, a, starlight-theme-select, select, svg) { color: #fff; }\n:root[data-theme='light'] header.header site-search button[data-open-modal] { background: rgb(255 255 255 / 0.15); border-color: rgb(255 255 255 / 0.35); color: #fff; }\n:root[data-theme='light'] header.header site-search kbd { background: rgb(255 255 255 / 0.2); color: #fff; }\n`;
-    css += `\n/* Brand colours copied from the GitBook site */\n:root { --sl-color-accent: ${D.accent}; --sl-color-accent-high: ${D.high}; --sl-color-accent-low: ${D.low}; }\n:root[data-theme='light'] { --sl-color-accent: ${L.accent}; --sl-color-accent-high: ${L.high}; --sl-color-accent-low: ${L.low}; }\n`;
-  }
+  fs.writeFileSync(path.join(OUT, 'src/brand.json'), JSON.stringify({ headerLinks: brand.links, homeCover: brand.cover }, null, 2) + '\n');
+  const C = brand.colors || { light: { brand: [67, 56, 202], bg: [255, 255, 255], ink: [24, 24, 27] }, dark: { brand: [129, 140, 248], bg: [24, 24, 27], ink: [250, 250, 250] } };
+  const vars = (t, h) => {
+    const rgb = (c) => `rgb(${c.map(Math.round).join(' ')})`, mix = (a, b, k) => a.map((v, i) => v * (1 - k) + b[i] * k);
+    const accent = readable(t.brand, t.bg, t.ink);
+    const v = { '--ub-brand': t.brand, '--sl-color-accent': accent, '--sl-color-accent-high': accent, '--sl-color-accent-low': mix(t.bg, t.brand, 0.14), '--sl-color-bg': t.bg, '--sl-color-black': t.bg, '--sl-color-white': t.ink,
+      '--sl-color-gray-1': mix(t.ink, t.bg, 0.08), '--sl-color-gray-2': mix(t.ink, t.bg, 0.16), '--sl-color-gray-3': readable(mix(t.ink, t.bg, 0.4), t.bg, t.ink), '--sl-color-gray-4': mix(t.ink, t.bg, 0.55), '--sl-color-gray-5': mix(t.ink, t.bg, 0.8), '--sl-color-gray-6': mix(t.ink, t.bg, 0.92), '--sl-color-gray-7': mix(t.ink, t.bg, 0.96), '--sl-color-text-invert': t.bg };
+    if (h) { v['--ub-head'] = h.bg; v['--ub-head-ink'] = readable(h.ink, h.bg, contrast([255, 255, 255], h.bg) > contrast([0, 0, 0], h.bg) ? [255, 255, 255] : [0, 0, 0]); }
+    return Object.entries(v).map(([k, c]) => `  ${k}: ${rgb(c)};`).join('\n');
+  };
+  css += `\n/* ${brand.colors ? 'Your brand, copied from the GitBook site' : 'Brand it: change --ub-brand and --sl-color-accent'}. Dark, then light. */\n:root {\n${vars(C.dark, brand.header && brand.header.dark)}\n}\n:root[data-theme='light'] {\n${vars(C.light, brand.header && brand.header.light)}\n}\n`;
   fs.writeFileSync(path.join(OUT, 'src/styles/custom.css'), css);
 }
 
-const brand = { applied: [], favicon: null, logo: null, colors: null, groupNames: {}, sidebarPaths: new Set() };
+// WCAG contrast of two [r, g, b] colours, and a colour moved towards `ink` until it reads as text (4.5:1) on `bg`.
+const lumOf = (c) => { const f = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+const contrast = (a, b) => { const [x, y] = [lumOf(a), lumOf(b)].sort((p, r) => r - p); return (x + 0.05) / (y + 0.05); };
+function readable(c, bg, ink) { for (let k = 0; k <= 1; k += 0.02) { const m = c.map((v, i) => v * (1 - k) + ink[i] * k); if (contrast(m, bg) >= 4.6) return m; } return ink; }
+
+const brand = { applied: [], favicon: null, logo: null, colors: null, header: null, links: [], cover: null, groupNames: {}, sidebarPaths: new Set() };
 // Copy the logo, favicon and accent colour from the GitBook site itself (best effort).
 function imgSize(buf) {
   if (buf.slice(1, 4).toString() === 'PNG') return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
@@ -651,10 +677,13 @@ async function fetchBrand(baseUrl) {
     if (seg && !brand.groupNames[seg]) brand.groupNames[seg] = cur;
     cur = null;
   }
-  // logo (light + dark variants)
-  const logos = [...html.matchAll(/<img alt="Logo"[^>]*class="([^"]*)"[^>]*src="([^"]+)"/g)];
+  // logo (light + dark variants): the images inside the header's home link, or its emoji
+  const home = (html.match(/<a class="[^"]*\bheaderlogo\b[^"]*"[^>]*>([\s\S]*?)<\/a>/) || [])[1] || '';
+  const logos = [...home.matchAll(/<img\b[^>]*>/g)].map((x) => [x[0], (x[0].match(/class="([^"]*)"/) || [])[1] || '', (x[0].match(/\bsrc="([^"]+)"/) || [])[1]]).filter((x) => x[2]);
   const light = logos.find((m) => /\bblock dark:hidden\b/.test(m[1])) || logos[0];
   const dark = logos.find((m) => /\bhidden dark:block\b/.test(m[1]));
+  const emoji = !light && stripTags((home.match(/font-emoji[^>]*>([^<]+)</) || [])[1] || '');
+  if (emoji) { ensureDir(path.join(OUT, 'src/assets')); fs.writeFileSync(path.join(OUT, 'src/assets/logo.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text x="16" y="25" font-size="25" text-anchor="middle">${emoji}</text></svg>\n`); brand.logo = { src: './src/assets/logo.svg', alt: '', replacesTitle: false }; brand.applied.push('logo'); }
   if (light) {
     const lg = await dl(unwrap(light[2]), 'logo-light');
     const dk = dark && dark[2] !== light[2] ? await dl(unwrap(dark[2]), 'logo-dark') : null;
@@ -664,20 +693,29 @@ async function fetchBrand(baseUrl) {
       if (dk) fs.writeFileSync(path.join(OUT, 'src/assets', dk.file), dk.buf);
       const sz = imgSize(lg.buf);
       brand.lightLogoIsWhite = (pngLightness(lg.buf) ?? 0) > 0.82;
-      brand.logo = { light: './src/assets/' + lg.file, dark: './src/assets/' + (dk ? dk.file : lg.file), replacesTitle: !!(sz && sz.w / sz.h > 2.2) };
+      brand.logo = { alt: '', light: './src/assets/' + lg.file, dark: './src/assets/' + (dk ? dk.file : lg.file), replacesTitle: !/font-heading/.test(home) };
       brand.applied.push('logo');
     }
   }
   // favicon
   const icon = (html.match(/<link rel="icon" href="([^"]+)"/) || [])[1];
   if (icon) { const f = await dl(new URL(decode(icon), baseUrl).href, 'favicon'); if (f) { fs.writeFileSync(path.join(OUT, 'public', f.file), f.buf); brand.favicon = '/' + f.file; brand.applied.push('favicon'); } }
-  // colours: GitBook prints a 12-step --primary scale, light theme first, then dark
-  const scale = (n) => [...html.matchAll(new RegExp(`--primary-${n}:\\s*(\\d+) (\\d+) (\\d+)`, 'g'))].map((m) => `rgb(${m[1]} ${m[2]} ${m[3]})`);
-  const p3 = scale(3), p9 = scale(9), p10 = scale(10), p11 = scale(11), p12 = scale(12);
-  if (p9.length && p3.length >= 2 && p10.length >= 2 && p11.length >= 2) {
-    brand.colors = { light: { accent: p9[0], high: p12[0] || p11[0], low: p3[0] }, dark: { accent: p10[1], high: p11[1], low: p3[1] } };
-    brand.applied.push('accent colour');
+  // colours: GitBook prints its scales light theme first, then dark. "original" is the colour the team picked.
+  const scale = (n) => [...html.matchAll(new RegExp(`--${n}:\\s*(\\d+) (\\d+) (\\d+)`, 'g'))].map((m) => [+m[1], +m[2], +m[3]]);
+  const br = scale('primary-original').length >= 2 ? scale('primary-original') : scale('primary-9'), bg = scale('tint-1'), ink = scale('tint-12');
+  if (br.length >= 2 && bg.length >= 2 && ink.length >= 2) {
+    brand.colors = { light: { brand: br[0], bg: bg[0], ink: ink[0] }, dark: { brand: br[1], bg: bg[1], ink: ink[1] } };
+    brand.applied.push('colours');
   }
+  // GitBook's "bold" theme paints the header in its own colour
+  const hb = scale('header-background'), hl = scale('header-link');
+  if (/<html[^>]*\btheme-bold\b/.test(html) && hb.length >= 2 && hl.length >= 2) { brand.header = { light: { bg: hb[0], ink: hl[0] }, dark: { bg: hb[1], ink: hl[1] } }; brand.applied.push('header colour'); }
+  // links GitBook showed in the header
+  const head = (html.match(/data-gb-header-content[\s\S]*?<\/header>/) || [''])[0].replace(/<a class="[^"]*\bheaderlogo\b[\s\S]*?<\/a>/, '');
+  for (const a of head.matchAll(/<a\b[^>]*href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) { const label = stripTags(a[2]); if (label && label.length < 28 && !brand.links.some((l) => l.label === label)) brand.links.push({ label, href: decode(a[1]) }); }
+  if (brand.links.length) brand.applied.push('header links');
+  const cov = (html.match(/data-gb-page-cover[\s\S]*?<img[^>]*\bsrc="([^"]+)"/) || [])[1];
+  if (cov) { const f = await dl(unwrap(cov), 'cover'); if (f) { ensureDir(ASSETS); fs.writeFileSync(path.join(ASSETS, f.file), f.buf); brand.cover = '/assets/' + f.file; brand.applied.push('cover image'); } }
 }
 
 // ---------- main ----------
@@ -692,11 +730,15 @@ if (args.url) {
   dir = path.resolve(args.from);
   disc = discoverLocal(dir);
 }
+const hex = (v, name) => { const m = String(v).match(/^#?([0-9a-f]{6})$/i); if (!m) { console.error(`--${name} needs a six-digit colour, e.g. "#0f766e"`); process.exit(1); } return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)); };
+if (args.brand) { const b = hex(args.brand, 'brand'), n = brand.colors || { light: { bg: [255, 255, 255], ink: [28, 28, 32] }, dark: { bg: [27, 27, 31], ink: [252, 252, 253] } }; brand.colors = { light: { ...n.light, brand: b }, dark: { ...n.dark, brand: b } }; }
+if (args.header) { const h = hex(args.header, 'header'), ink = contrast([255, 255, 255], h) >= 4.5 ? [255, 255, 255] : [20, 20, 24]; brand.header = { light: { bg: h, ink }, dark: { bg: h, ink } }; }
 step(`Found ${c.b(disc.pages.length)} pages on ${base || dir} ${c.d(`(via ${disc.src})`)}`);
 let siteTitle = args.name;
 const gbIds = new Set();
+const abouts = new Set(disc.pages.map((p) => stripTags(unesc(p.about || '')).replace(/[`*_]/g, '').trim()).filter(Boolean));
 const written = (await pool(disc.pages, 6, async (p) => {
-  try { return await convertPage(p, { base, dir, gbIds }); }
+  try { return await convertPage(p, { base, dir, gbIds, abouts }); }
   catch (e) { warn(p.slug, e.message); return null; }
 })).filter(Boolean);
 step(`Converted ${c.b(report.pages)} pages, self-hosted ${c.b(report.images)} images${report.videos.length ? `, turned ${c.b(report.videos.length)} GIFs into MP4` : ''}`);

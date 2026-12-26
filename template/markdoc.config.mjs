@@ -5,6 +5,10 @@ const preset = starlightMarkdoc();
 export default defineMarkdocConfig({
   extends: [preset],
   tags: {
+    expandable: {
+      render: component('./src/components/Expandable.astro'),
+      attributes: { title: { type: String, required: true } },
+    },
     video: {
       render: component('./src/components/Video.astro'),
       selfClosing: true,
@@ -12,6 +16,7 @@ export default defineMarkdocConfig({
     },
   },
   nodes: {
+    table: { ...preset.nodes?.table, render: component('./src/components/Table.astro') },
     // `process=false` on code fences keeps `{% %}` inside code samples literal.
     fence: {
       ...preset.nodes.fence,

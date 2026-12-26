@@ -16,7 +16,11 @@ export default defineConfig({
       logo: __LOGO__,
       favicon: __FAVICON__,
       customCss: ['./src/styles/custom.css'],
-      social: __SOCIAL__,
+      components: {
+        Sidebar: './src/components/Sidebar.astro',
+        PageTitle: './src/components/PageTitle.astro',
+        SocialIcons: './src/components/HeaderLinks.astro',
+      },
       head: __HEAD__,
       lastUpdated: false,
       pagination: true,

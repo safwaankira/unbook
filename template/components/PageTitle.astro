@@ -1,0 +1,24 @@
+---
+// Breadcrumb, title and the page's one-line description.
+import brand from '../brand.json';
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const trail = (list, path = []) => {
+  for (const e of list) {
+    if (e.type === 'link') { if (e.isCurrent) return path; continue; }
+    const first = e.entries[0], self = first?.type === 'link' && 'data-parent' in first.attrs ? first : null;
+    if (self?.isCurrent) return path;
+    const hit = trail(e.entries, [...path, { label: e.label, href: self?.href }]);
+    if (hit) return hit;
+  }
+  return null;
+};
+const crumbs = trail(sidebar) || [];
+const { title, description } = entry.data;
+---
+
+{!entry.slug && !entry.id.replace(/^index$/, '') && brand.homeCover && <img class="ub-cover" src={brand.homeCover} alt="" />}
+{crumbs.length > 0 && (
+  <nav class="ub-crumbs" aria-label="Breadcrumb"><ol>{crumbs.map((c) => <li>{c.href ? <a href={c.href}>{c.label}</a> : <span>{c.label}</span>}</li>)}</ol></nav>
+)}
+<h1 id="_top">{title}</h1>
+{description && <p class="ub-lead">{description}</p>}
